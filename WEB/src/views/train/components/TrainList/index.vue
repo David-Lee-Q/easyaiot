@@ -39,7 +39,7 @@
                 icon: 'material-symbols:delete-outline-rounded',
                 popConfirm: {
                   placement: 'topRight',
-                  title: '确定删除此训练任务?',
+                  title: '确定删除此模型训练?',
                   confirm: handleDelete.bind(null, record),
                 },
               },
@@ -83,7 +83,7 @@ const [
 ] = useTable({
   canResize: true,
   showIndexColumn: false,
-  title: '训练任务列表',
+  title: '模型训练列表',
   api: listTrainings,
   columns: getTrainTableColumns(),
   useSearchForm: true,
@@ -131,7 +131,7 @@ const toggleTrainingStatus = async (record) => {
   }
 };
 
-// 删除训练任务
+// 删除模型训练
 const handleDelete = async (record) => {
   try {
     await deleteTraining(record.task_id);
