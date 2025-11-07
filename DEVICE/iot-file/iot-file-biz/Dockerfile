@@ -1,27 +1,18 @@
-# 使用 Java 运行环境
-FROM openjdk:8-jre
+## AdoptOpenJDK 停止发布 OpenJDK 二进制，而 Eclipse Temurin 是它的延伸，提供更好的稳定性
+FROM eclipse-temurin:8-jre
 
-# 维护者信息
-LABEL maintainer="iot iot.com"
+## 创建目录，并使用它作为工作目录
+RUN mkdir -p /iot-file-biz
+WORKDIR /iot-file-biz
+## 将后端项目的 Jar 文件，复制到镜像中
+COPY ./target/iot-file-biz.jar app.jar
 
-# 设置时区
-ENV TZ=Asia/Shanghai
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+## 设置 TZ 时区
+## 设置 JAVA_OPTS 环境变量，可通过 docker run -e "JAVA_OPTS=" 进行覆盖
+ENV TZ=Asia/Shanghai JAVA_OPTS="-Xms512m -Xmx512m"
 
-# 创建工作目录
-#WORKDIR /home/www/mqttsnet/iot-file
-WORKDIR /home/iot/iot-file
-
-# 从构建上下文（Dockerfile 所在目录的相对路径）复制 JAR 文件
-#COPY target/iot-file.jar /app.jar
-COPY ./iot-file.jar /app.jar
-
-# 暴露服务端口
+## 暴露后端项目的 19300 端口
 EXPOSE 19300
 
-# 添加健康检查，确保应用健康状态
-HEALTHCHECK --interval=30s --timeout=30s --retries=3 \
-  CMD curl -f http://localhost:19300/actuator/health || exit 1
-
-# 启动 Java 应用
-ENTRYPOINT ["java", "-Xmx512m", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app.jar"]
+## 启动后端项目
+CMD java ${JAVA_OPTS} -Djava.security.egd=file:/dev/./urandom -jar app.jar
