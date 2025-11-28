@@ -3,23 +3,54 @@
     v-bind="$attrs" 
     @register="register" 
     title="抓拍图片管理" 
-    :width="1200"
+    :width="1500"
     :showOkBtn="false"
     :showCancelBtn="false"
+    :maskClosable="false"
   >
     <div class="snap-image-container">
-      <!-- 工具栏 -->
-      <div class="toolbar">
-        <a-space>
-          <a-input
-            v-model:value="deviceIdFilter"
-            placeholder="筛选设备ID"
-            style="width: 200px"
-            allow-clear
-            @pressEnter="handleSearch"
-          />
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button @click="handleRefresh">刷新</a-button>
+      <!-- 图片列表 -->
+      <div class="table-wrapper">
+        <a-table
+          :columns="columns"
+          :data-source="imageList"
+          :loading="loading"
+          :pagination="pagination"
+          :row-selection="{ selectedRowKeys, onChange: onSelectChange }"
+          row-key="object_name"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'preview'">
+              <a-image
+                :width="100"
+                :src="getImageUrl(record)"
+                :preview="false"
+              />
+            </template>
+            <template v-else-if="column.key === 'size'">
+              {{ formatSize(record.size) }}
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-space>
+                <a-button type="link" size="small" @click="handlePreview(record)">
+                  预览
+                </a-button>
+                <a-button type="link" size="small" danger @click="handleDelete(record)">
+                  删除
+                </a-button>
+              </a-space>
+            </template>
+          </template>
+        </a-table>
+      </div>
+
+      <!-- 底部按钮组 -->
+      <div class="snap-image-footer">
+        <div class="snap-image-footer-left">
+          <a-button type="primary" @click="handleRefresh">
+            刷新
+          </a-button>
           <a-button 
             type="primary" 
             danger 
@@ -28,42 +59,8 @@
           >
             批量删除 ({{ selectedRowKeys.length }})
           </a-button>
-        </a-space>
+        </div>
       </div>
-
-      <!-- 图片列表 -->
-      <a-table
-        :columns="columns"
-        :data-source="imageList"
-        :loading="loading"
-        :pagination="pagination"
-        :row-selection="{ selectedRowKeys, onChange: onSelectChange }"
-        row-key="object_name"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'preview'">
-            <a-image
-              :width="100"
-              :src="getImageUrl(record)"
-              :preview="false"
-            />
-          </template>
-          <template v-else-if="column.key === 'size'">
-            {{ formatSize(record.size) }}
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button type="link" size="small" @click="handlePreview(record)">
-                预览
-              </a-button>
-              <a-button type="link" size="small" danger @click="handleDelete(record)">
-                删除
-              </a-button>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
     </div>
 
     <!-- 图片预览模态框 -->
@@ -97,7 +94,6 @@ const emit = defineEmits(['register']);
 const modalData = ref<{ space_id?: number; space_name?: string }>({});
 const imageList = ref<SnapImage[]>([]);
 const loading = ref(false);
-const deviceIdFilter = ref('');
 const selectedRowKeys = ref<string[]>([]);
 const previewVisible = ref(false);
 const previewImage = ref<SnapImage | null>(null);
@@ -158,7 +154,6 @@ const loadImageList = async () => {
   loading.value = true;
   try {
     const response = await getSnapImageList(modalData.value.space_id, {
-      device_id: deviceIdFilter.value || undefined,
       pageNo: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -175,11 +170,6 @@ const loadImageList = async () => {
   } finally {
     loading.value = false;
   }
-};
-
-const handleSearch = () => {
-  pagination.current = 1;
-  loadImageList();
 };
 
 const handleRefresh = () => {
@@ -232,7 +222,6 @@ const handleBatchDelete = async () => {
 
 const [register, { setModalProps, closeModal }] = useModalInner(async (data) => {
   modalData.value = data || {};
-  deviceIdFilter.value = '';
   selectedRowKeys.value = [];
   pagination.current = 1;
   setModalProps({ confirmLoading: false });
@@ -242,11 +231,98 @@ const [register, { setModalProps, closeModal }] = useModalInner(async (data) => 
 
 <style lang="less" scoped>
 .snap-image-container {
-  .toolbar {
-    margin-bottom: 16px;
-    padding: 16px;
-    background: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+  height: 70vh;
+  max-height: 700px;
+  min-height: 550px;
+  position: relative;
+  overflow: hidden; // 防止整个容器滚动
+  
+  .table-wrapper {
+    flex: 1;
+    min-height: 0; // 允许 flex 子元素收缩
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 8px;
+    
+    // 自定义滚动条样式
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    &::-webkit-scrollbar-track {
+      background: #fafafa;
+      border-radius: 4px;
+    }
+    
+    &::-webkit-scrollbar-thumb {
+      background: #bfbfbf;
+      border-radius: 4px;
+      
+      &:hover {
+        background: #999;
+      }
+    }
+  }
+
+  .snap-image-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 12px;
+    padding: 12px 0;
+    border-top: 1px solid #e8e8e8;
+    flex-shrink: 0; // 防止 footer 被压缩
+    position: relative; // 确保 footer 在正常文档流中
+    z-index: 10; // 确保 footer 在最上层
+    background: #fff; // 确保 footer 有背景色，不会被内容遮挡
+
+    .snap-image-footer-left {
+      display: flex;
+      gap: 8px;
+    }
+  }
+
+  :deep(.ant-table) {
+    .ant-table-thead > tr > th {
+      background: #fafafa;
+      font-weight: 600;
+      border-bottom: 2px solid #e8e8e8;
+    }
+
+    .ant-table-tbody > tr:hover > td {
+      background: #f5f7fa;
+    }
+    
+    .ant-table-pagination {
+      margin: 16px 0;
+    }
+  }
+
+  :deep(.ant-image) {
     border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+}
+
+// 响应式设计
+@media (max-width: 768px) {
+  .snap-image-container {
+    height: 65vh;
+    max-height: 600px;
+    min-height: 500px;
+  }
+
+  .snap-image-footer {
+    flex-direction: column;
+    gap: 8px;
+
+    .snap-image-footer-left {
+      width: 100%;
+      justify-content: center;
+    }
   }
 }
 </style>
