@@ -53,10 +53,12 @@ public class AlertNotificationConsumer {
             Acknowledgment acknowledgment) {
         
         try {
-            log.info("收到告警通知消息: topic={}, partition={}, offset={}, deviceId={}, alertId={}", 
+            log.info("收到告警通知消息: topic={}, partition={}, offset={}, deviceId={}, alertId={}, taskId={}, taskName={}", 
                     topic, partition, offset, 
                     message != null ? message.getDeviceId() : null,
-                    message != null ? message.getAlertId() : null);
+                    message != null ? message.getAlertId() : null,
+                    message != null ? message.getTaskId() : null,
+                    message != null ? message.getTaskName() : null);
             
             if (message == null) {
                 log.error("告警通知消息为空");
@@ -69,13 +71,30 @@ public class AlertNotificationConsumer {
             // 检查是否有通知配置
             List<Map<String, Object>> channels = message.getChannels();
             List<Map<String, Object>> notifyUsers = message.getNotifyUsers();
+            List<String> notifyMethods = message.getNotifyMethods();
+            Boolean shouldNotify = message.getShouldNotify();
             
             boolean hasNotificationConfig = (channels != null && !channels.isEmpty()) 
                     && (notifyUsers != null && !notifyUsers.isEmpty());
             
-            if (!hasNotificationConfig) {
-                log.debug("告警消息中没有通知配置，跳过发送通知: deviceId={}, alertId={}", 
-                        message.getDeviceId(), message.getAlertId());
+            // 优先使用shouldNotify字段，如果没有则根据配置判断
+            if (shouldNotify == null) {
+                shouldNotify = hasNotificationConfig;
+            }
+            
+            log.info("📊 告警通知配置信息: deviceId={}, alertId={}, shouldNotify={}, " +
+                    "hasNotificationConfig={}, channels数量={}, notifyUsers数量={}, notifyMethods={}", 
+                    message.getDeviceId(), message.getAlertId(), shouldNotify, hasNotificationConfig,
+                    (channels != null ? channels.size() : 0),
+                    (notifyUsers != null ? notifyUsers.size() : 0),
+                    notifyMethods);
+            
+            if (!shouldNotify || !hasNotificationConfig) {
+                log.info("ℹ️  告警消息中没有通知配置或shouldNotify=false，跳过发送通知: " +
+                        "deviceId={}, alertId={}, shouldNotify={}, channels数量={}, notifyUsers数量={}", 
+                        message.getDeviceId(), message.getAlertId(), shouldNotify,
+                        (channels != null ? channels.size() : 0),
+                        (notifyUsers != null ? notifyUsers.size() : 0));
                 // 没有通知配置，直接确认消息
                 if (acknowledgment != null) {
                     acknowledgment.acknowledge();
@@ -85,11 +104,19 @@ public class AlertNotificationConsumer {
             
             // 发送告警通知
             try {
+                log.info("📤 开始处理告警通知: alertId={}, deviceId={}, notifyUsers数量={}, notifyMethods={}", 
+                        message.getAlertId(), message.getDeviceId(),
+                        (notifyUsers != null ? notifyUsers.size() : 0),
+                        notifyMethods);
+                
                 alertNotificationService.processAlertNotification(message);
-                log.info("告警通知发送成功: alertId={}, deviceId={}", 
-                        message.getAlertId(), message.getDeviceId());
+                
+                log.info("✅ 告警通知发送成功: alertId={}, deviceId={}, notifyUsers数量={}, notifyMethods={}", 
+                        message.getAlertId(), message.getDeviceId(),
+                        (notifyUsers != null ? notifyUsers.size() : 0),
+                        notifyMethods);
             } catch (Exception e) {
-                log.error("发送告警通知失败: alertId={}, deviceId={}, error={}", 
+                log.error("❌ 发送告警通知失败: alertId={}, deviceId={}, error={}", 
                         message.getAlertId(), message.getDeviceId(), e.getMessage(), e);
                 // 通知发送失败不影响消息确认
             }
