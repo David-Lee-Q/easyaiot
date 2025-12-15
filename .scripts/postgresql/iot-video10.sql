@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 4gAEOwsWVYfT8nNseRDEN3xDGczNWFyhrzhKTXKfO9RhsikdrJqFPuyROgi28sH
+\restrict 514UTGdllHDJRrPq5M7gcBVdjchVy357G3BLPSdpoKXI4sxJcglUiGeeTGaouZi
 
 -- Dumped from database version 18.1 (Debian 18.1-1.pgdg13+2)
 -- Dumped by pg_dump version 18.1 (Debian 18.1-1.pgdg13+2)
@@ -27,10 +27,10 @@ DROP DATABASE IF EXISTS "iot-video20";
 CREATE DATABASE "iot-video20" WITH TEMPLATE = template0 ENCODING = 'UTF8' LOCALE_PROVIDER = libc LOCALE = 'en_US.utf8';
 
 
-\unrestrict 4gAEOwsWVYfT8nNseRDEN3xDGczNWFyhrzhKTXKfO9RhsikdrJqFPuyROgi28sH
+\unrestrict 514UTGdllHDJRrPq5M7gcBVdjchVy357G3BLPSdpoKXI4sxJcglUiGeeTGaouZi
 \encoding SQL_ASCII
 \connect -reuse-previous=on "dbname='iot-video20'"
-\restrict 4gAEOwsWVYfT8nNseRDEN3xDGczNWFyhrzhKTXKfO9RhsikdrJqFPuyROgi28sH
+\restrict 514UTGdllHDJRrPq5M7gcBVdjchVy357G3BLPSdpoKXI4sxJcglUiGeeTGaouZi
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -62,8 +62,48 @@ CREATE TABLE public.alert (
     device_id character varying(30) NOT NULL,
     device_name character varying(30) NOT NULL,
     image_path character varying(200),
-    record_path character varying(200)
+    record_path character varying(200),
+    task_type character varying(20),
+    notify_users text,
+    channels text,
+    notification_sent boolean NOT NULL,
+    notification_sent_time timestamp without time zone
 );
+
+
+--
+-- Name: COLUMN alert.task_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.alert.task_type IS '告警事件类型[realtime:实时算法任务,snap:抓拍算法任务]';
+
+
+--
+-- Name: COLUMN alert.notify_users; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.alert.notify_users IS '通知人列表（JSON格式，格式：[{"phone": "xxx", "email": "xxx", "name": "xxx"}, ...]）';
+
+
+--
+-- Name: COLUMN alert.channels; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.alert.channels IS '通知渠道配置（JSON格式，格式：[{"method": "sms", "template_id": "xxx"}, ...]）';
+
+
+--
+-- Name: COLUMN alert.notification_sent; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.alert.notification_sent IS '是否已发送通知';
+
+
+--
+-- Name: COLUMN alert.notification_sent_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.alert.notification_sent_time IS '通知发送时间';
 
 
 --
@@ -113,7 +153,7 @@ CREATE TABLE public.algorithm_model_service (
 -- Name: COLUMN algorithm_model_service.task_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.algorithm_model_service.task_id IS '所属任务ID';
+COMMENT ON COLUMN public.algorithm_model_service.task_id IS '所属算法任务ID';
 
 
 --
@@ -239,6 +279,11 @@ CREATE TABLE public.algorithm_task (
     space_id integer,
     cron_expression character varying(255),
     frame_skip integer NOT NULL,
+    llm_enabled boolean NOT NULL,
+    llm_model_id integer,
+    llm_frame_interval integer NOT NULL,
+    regulation_rule_ids text,
+    regulation_rules_content text,
     status smallint NOT NULL,
     is_enabled boolean NOT NULL,
     run_status character varying(20) NOT NULL,
@@ -400,6 +445,41 @@ COMMENT ON COLUMN public.algorithm_task.cron_expression IS 'Cron表达式（仅�
 --
 
 COMMENT ON COLUMN public.algorithm_task.frame_skip IS '抽帧间隔（每N帧抓一次，仅抓拍算法任务）';
+
+
+--
+-- Name: COLUMN algorithm_task.llm_enabled; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.algorithm_task.llm_enabled IS '是否启用大模型实时分析';
+
+
+--
+-- Name: COLUMN algorithm_task.llm_model_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.algorithm_task.llm_model_id IS '关联的大模型ID';
+
+
+--
+-- Name: COLUMN algorithm_task.llm_frame_interval; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.algorithm_task.llm_frame_interval IS '大模型分析频率（每N帧分析一次，如25抽1帧）';
+
+
+--
+-- Name: COLUMN algorithm_task.regulation_rule_ids; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.algorithm_task.regulation_rule_ids IS '关联的监管规则ID列表（JSON格式，如[1,2,3]）';
+
+
+--
+-- Name: COLUMN algorithm_task.regulation_rules_content; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.algorithm_task.regulation_rules_content IS '监管规则内容（从监管规则详情列表获取，用分号拼接，用于大模型分析）';
 
 
 --
@@ -608,7 +688,7 @@ CREATE TABLE public.detection_region (
 -- Name: COLUMN detection_region.task_id; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.detection_region.task_id IS '所属任务ID';
+COMMENT ON COLUMN public.detection_region.task_id IS '所属任务ID（关联到algorithm_task或snap_task）';
 
 
 --
@@ -741,11 +821,19 @@ CREATE TABLE public.device (
     nvr_id integer,
     nvr_channel smallint NOT NULL,
     enable_forward boolean,
+    auto_snap_enabled boolean NOT NULL,
     directory_id integer,
+    cover_image_path character varying(500),
     created_at timestamp without time zone,
-    updated_at timestamp without time zone,
-    auto_snap_enabled boolean DEFAULT false NOT NULL
+    updated_at timestamp without time zone
 );
+
+
+--
+-- Name: COLUMN device.auto_snap_enabled; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device.auto_snap_enabled IS '是否开启自动抓拍[默认不开启]';
 
 
 --
@@ -756,10 +844,121 @@ COMMENT ON COLUMN public.device.directory_id IS '所属目录ID';
 
 
 --
--- Name: COLUMN device.auto_snap_enabled; Type: COMMENT; Schema: public; Owner: -
+-- Name: COLUMN device.cover_image_path; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.device.auto_snap_enabled IS '是否开启自动抓拍[默认不开启]';
+COMMENT ON COLUMN public.device.cover_image_path IS '摄像头封面展示图路径';
+
+
+--
+-- Name: device_detection_region; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.device_detection_region (
+    id integer NOT NULL,
+    device_id character varying(100) NOT NULL,
+    region_name character varying(255) NOT NULL,
+    region_type character varying(50) NOT NULL,
+    points text NOT NULL,
+    image_id integer,
+    color character varying(20) NOT NULL,
+    opacity double precision NOT NULL,
+    is_enabled boolean NOT NULL,
+    sort_order integer NOT NULL,
+    model_ids text,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN device_detection_region.device_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.device_id IS '设备ID';
+
+
+--
+-- Name: COLUMN device_detection_region.region_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.region_name IS '区域名称';
+
+
+--
+-- Name: COLUMN device_detection_region.region_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.region_type IS '区域类型[polygon:多边形,line:线条]';
+
+
+--
+-- Name: COLUMN device_detection_region.points; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.points IS '区域坐标点(JSON格式，归一化坐标0-1)';
+
+
+--
+-- Name: COLUMN device_detection_region.image_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.image_id IS '参考图片ID（用于绘制区域的基准图片）';
+
+
+--
+-- Name: COLUMN device_detection_region.color; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.color IS '区域显示颜色';
+
+
+--
+-- Name: COLUMN device_detection_region.opacity; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.opacity IS '区域透明度(0-1)';
+
+
+--
+-- Name: COLUMN device_detection_region.is_enabled; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.is_enabled IS '是否启用该区域';
+
+
+--
+-- Name: COLUMN device_detection_region.sort_order; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.sort_order IS '排序顺序';
+
+
+--
+-- Name: COLUMN device_detection_region.model_ids; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.device_detection_region.model_ids IS '关联的算法模型ID列表（JSON格式，如[1,2,3]）';
+
+
+--
+-- Name: device_detection_region_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.device_detection_region_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: device_detection_region_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.device_detection_region_id_seq OWNED BY public.device_detection_region.id;
 
 
 --
@@ -1132,6 +1331,308 @@ ALTER SEQUENCE public.image_id_seq OWNED BY public.image.id;
 
 
 --
+-- Name: llm_config; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.llm_config (
+    id integer NOT NULL,
+    name character varying(100) NOT NULL,
+    service_type character varying(20) NOT NULL,
+    vendor character varying(50) NOT NULL,
+    model_type character varying(50) NOT NULL,
+    model_name character varying(100) NOT NULL,
+    base_url character varying(500) NOT NULL,
+    api_key character varying(200),
+    api_version character varying(50),
+    temperature double precision NOT NULL,
+    max_tokens integer NOT NULL,
+    timeout integer NOT NULL,
+    is_active boolean NOT NULL,
+    status character varying(20) NOT NULL,
+    last_test_time timestamp without time zone,
+    last_test_result text,
+    description text,
+    icon_url character varying(500),
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN llm_config.name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.name IS '模型名称';
+
+
+--
+-- Name: COLUMN llm_config.service_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.service_type IS '服务类型[online:线上服务,local:本地服务]';
+
+
+--
+-- Name: COLUMN llm_config.vendor; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.vendor IS '供应商[aliyun:阿里云,openai:OpenAI,anthropic:Anthropic,local:本地服务]';
+
+
+--
+-- Name: COLUMN llm_config.model_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.model_type IS '模型类型[text:文本,vision:视觉,multimodal:多模态]';
+
+
+--
+-- Name: COLUMN llm_config.model_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.model_name IS '模型标识（如qwen-vl-max）';
+
+
+--
+-- Name: COLUMN llm_config.base_url; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.base_url IS 'API基础URL';
+
+
+--
+-- Name: COLUMN llm_config.api_key; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.api_key IS 'API密钥（线上服务必填，本地服务可选）';
+
+
+--
+-- Name: COLUMN llm_config.api_version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.api_version IS 'API版本';
+
+
+--
+-- Name: COLUMN llm_config.temperature; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.temperature IS '温度参数';
+
+
+--
+-- Name: COLUMN llm_config.max_tokens; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.max_tokens IS '最大输出token数';
+
+
+--
+-- Name: COLUMN llm_config.timeout; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.timeout IS '请求超时时间（秒）';
+
+
+--
+-- Name: COLUMN llm_config.is_active; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.is_active IS '是否激活';
+
+
+--
+-- Name: COLUMN llm_config.status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.status IS '状态[active:激活,inactive:未激活,error:错误]';
+
+
+--
+-- Name: COLUMN llm_config.last_test_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.last_test_time IS '最后测试时间';
+
+
+--
+-- Name: COLUMN llm_config.last_test_result; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.last_test_result IS '最后测试结果';
+
+
+--
+-- Name: COLUMN llm_config.description; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.description IS '模型描述';
+
+
+--
+-- Name: COLUMN llm_config.icon_url; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_config.icon_url IS '图标URL';
+
+
+--
+-- Name: llm_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.llm_config_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: llm_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.llm_config_id_seq OWNED BY public.llm_config.id;
+
+
+--
+-- Name: llm_inference_record; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.llm_inference_record (
+    id integer NOT NULL,
+    record_name character varying(255),
+    llm_model_id integer,
+    input_type character varying(20) NOT NULL,
+    input_intent text,
+    input_image_path character varying(500),
+    input_video_path character varying(500),
+    output_text text,
+    output_json text,
+    output_image_path character varying(500),
+    output_video_path character varying(500),
+    status character varying(20) NOT NULL,
+    error_message text,
+    inference_time double precision,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN llm_inference_record.record_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.record_name IS '记录名称（可选，用于标识推理任务）';
+
+
+--
+-- Name: COLUMN llm_inference_record.llm_model_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.llm_model_id IS '使用的大模型ID';
+
+
+--
+-- Name: COLUMN llm_inference_record.input_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.input_type IS '输入类型[image:图片,video:视频]';
+
+
+--
+-- Name: COLUMN llm_inference_record.input_intent; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.input_intent IS '监管意图（自然语言描述）';
+
+
+--
+-- Name: COLUMN llm_inference_record.input_image_path; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.input_image_path IS '输入图片路径（存储在MinIO）';
+
+
+--
+-- Name: COLUMN llm_inference_record.input_video_path; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.input_video_path IS '输入视频路径（存储在MinIO）';
+
+
+--
+-- Name: COLUMN llm_inference_record.output_text; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.output_text IS '推理结果文本';
+
+
+--
+-- Name: COLUMN llm_inference_record.output_json; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.output_json IS '推理结果JSON（规则描述等）';
+
+
+--
+-- Name: COLUMN llm_inference_record.output_image_path; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.output_image_path IS '输出图片路径（如果有）';
+
+
+--
+-- Name: COLUMN llm_inference_record.output_video_path; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.output_video_path IS '输出视频路径（如果有）';
+
+
+--
+-- Name: COLUMN llm_inference_record.status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.status IS '状态[completed:已完成,failed:失败,processing:处理中]';
+
+
+--
+-- Name: COLUMN llm_inference_record.error_message; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.error_message IS '错误信息（如果失败）';
+
+
+--
+-- Name: COLUMN llm_inference_record.inference_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.llm_inference_record.inference_time IS '推理耗时（秒）';
+
+
+--
+-- Name: llm_inference_record_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.llm_inference_record_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: llm_inference_record_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.llm_inference_record_id_seq OWNED BY public.llm_inference_record.id;
+
+
+--
 -- Name: nvr; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1178,8 +1679,8 @@ CREATE TABLE public.playback (
     duration smallint NOT NULL,
     thumbnail_path character varying(200),
     file_size bigint,
-    created_at timestamp without time zone,
-    updated_at timestamp without time zone
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
 );
 
 
@@ -1622,6 +2123,188 @@ CREATE SEQUENCE public.region_model_service_id_seq
 --
 
 ALTER SEQUENCE public.region_model_service_id_seq OWNED BY public.region_model_service.id;
+
+
+--
+-- Name: regulation_rule; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.regulation_rule (
+    id integer NOT NULL,
+    rule_name character varying(255) NOT NULL,
+    rule_code character varying(255) NOT NULL,
+    scene_type character varying(100) NOT NULL,
+    rule_type character varying(50) NOT NULL,
+    rule_description text,
+    severity character varying(20) NOT NULL,
+    is_enabled boolean NOT NULL,
+    sort_order integer NOT NULL,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN regulation_rule.rule_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.rule_name IS '规则名称';
+
+
+--
+-- Name: COLUMN regulation_rule.rule_code; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.rule_code IS '规则编号（唯一标识）';
+
+
+--
+-- Name: COLUMN regulation_rule.scene_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.scene_type IS '场景类型[detention_center:看守所,prison:监狱,detention_house:拘留所,interrogation_room:审讯室,security_center:安防监控中心等]';
+
+
+--
+-- Name: COLUMN regulation_rule.rule_type; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.rule_type IS '规则类型[safety:安全规则,compliance:合规规则,quality:质量规则,behavior:行为规则]';
+
+
+--
+-- Name: COLUMN regulation_rule.rule_description; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.rule_description IS '规则描述';
+
+
+--
+-- Name: COLUMN regulation_rule.severity; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.severity IS '严重程度[low:低,medium:中,high:高,critical:严重]';
+
+
+--
+-- Name: COLUMN regulation_rule.is_enabled; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.is_enabled IS '是否启用';
+
+
+--
+-- Name: COLUMN regulation_rule.sort_order; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule.sort_order IS '排序顺序';
+
+
+--
+-- Name: regulation_rule_detail; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.regulation_rule_detail (
+    id integer NOT NULL,
+    regulation_rule_id integer NOT NULL,
+    rule_name character varying(255) NOT NULL,
+    rule_description text,
+    priority integer NOT NULL,
+    trigger_conditions text,
+    is_enabled boolean NOT NULL,
+    sort_order integer NOT NULL,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN regulation_rule_detail.regulation_rule_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.regulation_rule_id IS '所属监管规则ID';
+
+
+--
+-- Name: COLUMN regulation_rule_detail.rule_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.rule_name IS '规则名称';
+
+
+--
+-- Name: COLUMN regulation_rule_detail.rule_description; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.rule_description IS '规则描述';
+
+
+--
+-- Name: COLUMN regulation_rule_detail.priority; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.priority IS '优先级（数字越大优先级越高）';
+
+
+--
+-- Name: COLUMN regulation_rule_detail.trigger_conditions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.trigger_conditions IS '触发条件（JSON格式，描述何时应用此规则）';
+
+
+--
+-- Name: COLUMN regulation_rule_detail.is_enabled; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.is_enabled IS '是否启用';
+
+
+--
+-- Name: COLUMN regulation_rule_detail.sort_order; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.regulation_rule_detail.sort_order IS '排序顺序';
+
+
+--
+-- Name: regulation_rule_detail_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.regulation_rule_detail_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: regulation_rule_detail_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.regulation_rule_detail_id_seq OWNED BY public.regulation_rule_detail.id;
+
+
+--
+-- Name: regulation_rule_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.regulation_rule_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: regulation_rule_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.regulation_rule_id_seq OWNED BY public.regulation_rule.id;
 
 
 --
@@ -2118,6 +2801,303 @@ ALTER SEQUENCE public.sorter_id_seq OWNED BY public.sorter.id;
 
 
 --
+-- Name: stream_forward_task; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stream_forward_task (
+    id integer NOT NULL,
+    task_name character varying(255) NOT NULL,
+    task_code character varying(255) NOT NULL,
+    output_format character varying(50) NOT NULL,
+    output_quality character varying(50) NOT NULL,
+    output_bitrate character varying(50),
+    status smallint NOT NULL,
+    is_enabled boolean NOT NULL,
+    exception_reason character varying(500),
+    service_server_ip character varying(45),
+    service_port integer,
+    service_process_id integer,
+    service_last_heartbeat timestamp without time zone,
+    service_log_path character varying(500),
+    total_streams integer NOT NULL,
+    last_process_time timestamp without time zone,
+    last_success_time timestamp without time zone,
+    description character varying(500),
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN stream_forward_task.task_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.task_name IS '任务名称';
+
+
+--
+-- Name: COLUMN stream_forward_task.task_code; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.task_code IS '任务编号（唯一标识）';
+
+
+--
+-- Name: COLUMN stream_forward_task.output_format; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.output_format IS '输出格式[rtmp:RTMP,rtsp:RTSP]';
+
+
+--
+-- Name: COLUMN stream_forward_task.output_quality; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.output_quality IS '输出质量[low:低,medium:中,high:高]';
+
+
+--
+-- Name: COLUMN stream_forward_task.output_bitrate; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.output_bitrate IS '输出码率（如512k,1M等，为空则使用默认值）';
+
+
+--
+-- Name: COLUMN stream_forward_task.status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.status IS '状态[0:正常,1:异常]';
+
+
+--
+-- Name: COLUMN stream_forward_task.is_enabled; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.is_enabled IS '是否启用[0:停用,1:启用]';
+
+
+--
+-- Name: COLUMN stream_forward_task.exception_reason; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.exception_reason IS '异常原因';
+
+
+--
+-- Name: COLUMN stream_forward_task.service_server_ip; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.service_server_ip IS '服务运行服务器IP';
+
+
+--
+-- Name: COLUMN stream_forward_task.service_port; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.service_port IS '服务端口';
+
+
+--
+-- Name: COLUMN stream_forward_task.service_process_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.service_process_id IS '服务进程ID';
+
+
+--
+-- Name: COLUMN stream_forward_task.service_last_heartbeat; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.service_last_heartbeat IS '服务最后心跳时间';
+
+
+--
+-- Name: COLUMN stream_forward_task.service_log_path; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.service_log_path IS '服务日志路径';
+
+
+--
+-- Name: COLUMN stream_forward_task.total_streams; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.total_streams IS '总推流数';
+
+
+--
+-- Name: COLUMN stream_forward_task.last_process_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.last_process_time IS '最后处理时间';
+
+
+--
+-- Name: COLUMN stream_forward_task.last_success_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.last_success_time IS '最后成功时间';
+
+
+--
+-- Name: COLUMN stream_forward_task.description; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task.description IS '任务描述';
+
+
+--
+-- Name: stream_forward_task_device; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stream_forward_task_device (
+    stream_forward_task_id integer NOT NULL,
+    device_id character varying(100) NOT NULL,
+    created_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN stream_forward_task_device.stream_forward_task_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task_device.stream_forward_task_id IS '推流转发任务ID';
+
+
+--
+-- Name: COLUMN stream_forward_task_device.device_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task_device.device_id IS '摄像头ID';
+
+
+--
+-- Name: COLUMN stream_forward_task_device.created_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stream_forward_task_device.created_at IS '创建时间';
+
+
+--
+-- Name: stream_forward_task_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.stream_forward_task_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: stream_forward_task_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.stream_forward_task_id_seq OWNED BY public.stream_forward_task.id;
+
+
+--
+-- Name: streaming_session; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.streaming_session (
+    id character varying(100) NOT NULL,
+    llm_model_id integer,
+    llm_model_name character varying(100),
+    prompt text,
+    video_config text,
+    status character varying(20) NOT NULL,
+    websocket_status character varying(20) NOT NULL,
+    processed_frames integer NOT NULL,
+    duration_seconds double precision NOT NULL,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone,
+    started_at timestamp without time zone,
+    stopped_at timestamp without time zone
+);
+
+
+--
+-- Name: COLUMN streaming_session.id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.id IS '会话ID（UUID）';
+
+
+--
+-- Name: COLUMN streaming_session.llm_model_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.llm_model_id IS '使用的大模型ID';
+
+
+--
+-- Name: COLUMN streaming_session.llm_model_name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.llm_model_name IS '大模型名称';
+
+
+--
+-- Name: COLUMN streaming_session.prompt; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.prompt IS '提示词';
+
+
+--
+-- Name: COLUMN streaming_session.video_config; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.video_config IS '视频配置（JSON格式）';
+
+
+--
+-- Name: COLUMN streaming_session.status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.status IS '状态[active:活跃,stopped:已停止,error:错误]';
+
+
+--
+-- Name: COLUMN streaming_session.websocket_status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.websocket_status IS 'WebSocket连接状态[connected:已连接,disconnected:未连接]';
+
+
+--
+-- Name: COLUMN streaming_session.processed_frames; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.processed_frames IS '已处理帧数';
+
+
+--
+-- Name: COLUMN streaming_session.duration_seconds; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.duration_seconds IS '持续时间（秒）';
+
+
+--
+-- Name: COLUMN streaming_session.started_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.started_at IS '开始时间';
+
+
+--
+-- Name: COLUMN streaming_session.stopped_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.streaming_session.stopped_at IS '停止时间';
+
+
+--
 -- Name: tracking_target; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2289,6 +3269,13 @@ ALTER TABLE ONLY public.detection_region ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
+-- Name: device_detection_region id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_detection_region ALTER COLUMN id SET DEFAULT nextval('public.device_detection_region_id_seq'::regclass);
+
+
+--
 -- Name: device_directory id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2314,6 +3301,20 @@ ALTER TABLE ONLY public.frame_extractor ALTER COLUMN id SET DEFAULT nextval('pub
 --
 
 ALTER TABLE ONLY public.image ALTER COLUMN id SET DEFAULT nextval('public.image_id_seq'::regclass);
+
+
+--
+-- Name: llm_config id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.llm_config ALTER COLUMN id SET DEFAULT nextval('public.llm_config_id_seq'::regclass);
+
+
+--
+-- Name: llm_inference_record id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.llm_inference_record ALTER COLUMN id SET DEFAULT nextval('public.llm_inference_record_id_seq'::regclass);
 
 
 --
@@ -2352,6 +3353,20 @@ ALTER TABLE ONLY public.region_model_service ALTER COLUMN id SET DEFAULT nextval
 
 
 --
+-- Name: regulation_rule id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regulation_rule ALTER COLUMN id SET DEFAULT nextval('public.regulation_rule_id_seq'::regclass);
+
+
+--
+-- Name: regulation_rule_detail id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regulation_rule_detail ALTER COLUMN id SET DEFAULT nextval('public.regulation_rule_detail_id_seq'::regclass);
+
+
+--
 -- Name: snap_space id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2373,6 +3388,13 @@ ALTER TABLE ONLY public.sorter ALTER COLUMN id SET DEFAULT nextval('public.sorte
 
 
 --
+-- Name: stream_forward_task id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stream_forward_task ALTER COLUMN id SET DEFAULT nextval('public.stream_forward_task_id_seq'::regclass);
+
+
+--
 -- Name: tracking_target id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2383,7 +3405,7 @@ ALTER TABLE ONLY public.tracking_target ALTER COLUMN id SET DEFAULT nextval('pub
 -- Data for Name: alert; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.alert (id, object, event, region, information, "time", device_id, device_name, image_path, record_path) FROM stdin;
+COPY public.alert (id, object, event, region, information, "time", device_id, device_name, image_path, record_path, task_type, notify_users, channels, notification_sent, notification_sent_time) FROM stdin;
 \.
 
 
@@ -2399,7 +3421,7 @@ COPY public.algorithm_model_service (id, task_id, service_name, service_url, ser
 -- Data for Name: algorithm_task; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.algorithm_task (id, task_name, task_code, task_type, model_ids, model_names, extract_interval, rtmp_input_url, rtmp_output_url, tracking_enabled, tracking_similarity_threshold, tracking_max_age, tracking_smooth_alpha, alert_event_enabled, alert_notification_enabled, alert_notification_config, alarm_suppress_time, last_notify_time, space_id, cron_expression, frame_skip, status, is_enabled, run_status, exception_reason, service_server_ip, service_port, service_process_id, service_last_heartbeat, service_log_path, total_frames, total_detections, total_captures, last_process_time, last_success_time, last_capture_time, description, defense_mode, defense_schedule, created_at, updated_at) FROM stdin;
+COPY public.algorithm_task (id, task_name, task_code, task_type, model_ids, model_names, extract_interval, rtmp_input_url, rtmp_output_url, tracking_enabled, tracking_similarity_threshold, tracking_max_age, tracking_smooth_alpha, alert_event_enabled, alert_notification_enabled, alert_notification_config, alarm_suppress_time, last_notify_time, space_id, cron_expression, frame_skip, llm_enabled, llm_model_id, llm_frame_interval, regulation_rule_ids, regulation_rules_content, status, is_enabled, run_status, exception_reason, service_server_ip, service_port, service_process_id, service_last_heartbeat, service_log_path, total_frames, total_detections, total_captures, last_process_time, last_success_time, last_capture_time, description, defense_mode, defense_schedule, created_at, updated_at) FROM stdin;
 \.
 
 
@@ -2423,11 +3445,15 @@ COPY public.detection_region (id, task_id, region_name, region_type, points, ima
 -- Data for Name: device; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.device (id, name, source, rtmp_stream, http_stream, stream, ip, port, username, password, mac, manufacturer, model, firmware_version, serial_number, hardware_id, support_move, support_zoom, nvr_id, nvr_channel, enable_forward, directory_id, created_at, updated_at, auto_snap_enabled) FROM stdin;
-1764341221624781420	教室102	rtmp://localhost:1935/live/1764341221624781420	rtmp://localhost:1935/live/1764341221624781420	http://localhost:8080/live/1764341221624781420.flv	0	localhost	554	554	Zmg1451571@		EasyAIoT	Camera-EasyAIoT				f	f	\N	0	\N	6	2025-11-28 14:47:01.626613	2025-11-28 15:47:51.041247	f
-1764340342947424339	食堂设备	rtmp://localhost:1935/live/1764340342947424339	rtmp://localhost:1935/live/1764340342947424339	http://localhost:8080/live/1764340342947424339.flv	0	localhost	554	554	Zmg1451571@		EasyAIoT	Camera-EasyAIoT				f	f	\N	0	\N	\N	2025-11-28 14:32:22.95178	2025-11-28 15:52:34.233585	f
-1764341204704370850	大门设备	rtmp://localhost:1935/live/1764341204704370850	rtmp://localhost:1935/live/1764341204704370850	http://localhost:8080/live/1764341204704370850.flv	0	localhost	554	554	Zmg1451571@		EasyAIoT	Camera-EasyAIoT				f	f	\N	0	\N	\N	2025-11-28 14:46:44.705985	2025-11-28 16:05:00.610583	t
-1764341213886942524	教室101	rtmp://localhost:1935/live/1764341213886942524	rtmp://localhost:1935/live/1764341213886942524	http://localhost:8080/live/1764341213886942524.flv	0	localhost	554				EasyAIoT	Camera-EasyAIoT				f	f	\N	0	\N	6	2025-11-28 14:46:53.888645	2025-11-28 15:05:46.011409	f
+COPY public.device (id, name, source, rtmp_stream, http_stream, stream, ip, port, username, password, mac, manufacturer, model, firmware_version, serial_number, hardware_id, support_move, support_zoom, nvr_id, nvr_channel, enable_forward, auto_snap_enabled, directory_id, cover_image_path, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: device_detection_region; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.device_detection_region (id, device_id, region_name, region_type, points, image_id, color, opacity, is_enabled, sort_order, model_ids, created_at, updated_at) FROM stdin;
 \.
 
 
@@ -2436,12 +3462,6 @@ COPY public.device (id, name, source, rtmp_stream, http_stream, stream, ip, port
 --
 
 COPY public.device_directory (id, name, parent_id, description, sort_order, created_at, updated_at) FROM stdin;
-1	新希望小学	\N	新希望小学	0	2025-11-28 14:53:47.349435	2025-11-28 15:03:47.175503
-2	马玲高中	\N	马玲高中	0	2025-11-28 14:54:03.590275	2025-11-28 15:03:54.771093
-4	大门设备	1	大门设备	0	2025-11-28 15:04:46.930872	2025-11-28 15:04:46.930874
-5	教室设备	1	教室设备	0	2025-11-28 15:05:00.535135	2025-11-28 15:05:00.535137
-6	教学楼一层	5	教学楼一层	0	2025-11-28 15:05:28.23955	2025-11-28 15:05:28.239552
-7	教学楼二层	5	教学楼二层	0	2025-11-28 15:05:38.256038	2025-11-28 15:05:38.25604
 \.
 
 
@@ -2470,6 +3490,22 @@ COPY public.image (id, filename, original_filename, path, width, height, created
 
 
 --
+-- Data for Name: llm_config; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.llm_config (id, name, service_type, vendor, model_type, model_name, base_url, api_key, api_version, temperature, max_tokens, timeout, is_active, status, last_test_time, last_test_result, description, icon_url, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: llm_inference_record; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.llm_inference_record (id, record_name, llm_model_id, input_type, input_intent, input_image_path, input_video_path, output_text, output_json, output_image_path, output_video_path, status, error_message, inference_time, created_at, updated_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: nvr; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -2482,29 +3518,6 @@ COPY public.nvr (id, ip, username, password, name, model) FROM stdin;
 --
 
 COPY public.playback (id, file_path, event_time, device_id, device_name, duration, thumbnail_path, file_size, created_at, updated_at) FROM stdin;
-1	1764341204704370850/2025/11/28/1764354964856.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764354964856.jpg	8377195	2025-11-28 18:36:38.652911	2025-11-28 18:36:38.652913
-2	1764341204704370850/2025/11/28/1764354998110.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764354998110.jpg	8958314	2025-11-28 18:37:11.819525	2025-11-28 18:37:11.819527
-3	1764341204704370850/2025/11/28/1764355031309.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355031309.jpg	8908048	2025-11-28 18:37:44.94748	2025-11-28 18:37:44.947482
-4	1764341204704370850/2025/11/28/1764355064513.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355064513.jpg	8885338	2025-11-28 18:38:18.07276	2025-11-28 18:38:18.072762
-5	1764341204704370850/2025/11/28/1764355097716.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355097716.jpg	8881110	2025-11-28 18:38:51.296947	2025-11-28 18:38:51.296949
-6	1764341204704370850/2025/11/28/1764355164128.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355164128.jpg	8870346	2025-11-28 18:39:57.762358	2025-11-28 18:39:57.76236
-7	1764341204704370850/2025/11/28/1764355197336.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355197336.jpg	8869808	2025-11-28 18:40:30.927653	2025-11-28 18:40:30.927655
-8	1764341204704370850/2025/11/28/1764355230533.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355230533.jpg	8864133	2025-11-28 18:41:04.098392	2025-11-28 18:41:04.098395
-9	1764341204704370850/2025/11/28/1764355263742.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355263742.jpg	8867718	2025-11-28 18:41:37.355336	2025-11-28 18:41:37.355338
-10	1764341204704370850/2025/11/28/1764355296947.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355296947.jpg	8865312	2025-11-28 18:42:10.578685	2025-11-28 18:42:10.578688
-11	1764341204704370850/2025/11/28/1764355330148.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355330148.jpg	8862995	2025-11-28 18:42:43.837968	2025-11-28 18:42:43.83797
-12	1764341204704370850/2025/11/28/1764355363357.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355363357.jpg	8864370	2025-11-28 18:43:17.011457	2025-11-28 18:43:17.011459
-13	1764341204704370850/2025/11/28/1764355396561.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355396561.jpg	8861529	2025-11-28 18:43:50.248462	2025-11-28 18:43:50.248465
-14	1764341204704370850/2025/11/28/1764355496176.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355496176.jpg	8863777	2025-11-28 18:45:29.792746	2025-11-28 18:45:29.792749
-15	1764341204704370850/2025/11/28/1764355529379.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355529379.jpg	8860658	2025-11-28 18:46:02.980162	2025-11-28 18:46:02.980165
-16	1764341204704370850/2025/11/28/1764355562578.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355562578.jpg	8862856	2025-11-28 18:46:36.294583	2025-11-28 18:46:36.294585
-17	1764341204704370850/2025/11/28/1764355595794.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355595794.jpg	8861000	2025-11-28 18:47:09.345284	2025-11-28 18:47:09.345286
-18	1764341204704370850/2025/11/28/1764355628987.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355628987.jpg	8858479	2025-11-28 18:47:42.646621	2025-11-28 18:47:42.646623
-19	1764341204704370850/2025/11/28/1764355662198.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355662198.jpg	8858104	2025-11-28 18:48:15.877241	2025-11-28 18:48:15.877244
-20	1764341204704370850/2025/11/28/1764355695400.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355695400.jpg	8860286	2025-11-28 18:48:48.98946	2025-11-28 18:48:48.989462
-21	1764341204704370850/2025/11/28/1764355728610.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355728610.jpg	8859710	2025-11-28 18:49:22.166563	2025-11-28 18:49:22.166565
-22	1764341204704370850/2025/11/28/1764355761809.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	33	1764341204704370850/2025/11/28/1764355761809.jpg	8856730	2025-11-28 18:49:55.444512	2025-11-28 18:49:55.444514
-23	1764341204704370850/2025/11/28/1764355795016.flv	2025-11-28 00:00:00+08	1764341204704370850	大门设备	14	1764341204704370850/2025/11/28/1764355795016.jpg	4147652	2025-11-28 18:50:09.877229	2025-11-28 18:50:09.877231
 \.
 
 
@@ -2521,10 +3534,6 @@ COPY public.pusher (id, pusher_name, pusher_code, video_stream_enabled, video_st
 --
 
 COPY public.record_space (id, space_name, space_code, bucket_name, save_mode, save_time, description, device_id, created_at, updated_at) FROM stdin;
-1	教室102	RECORD_E34D7323	record-space	0	0	设备 1764341221624781420 的自动创建监控录像空间	1764341221624781420	2025-11-28 15:32:55.421852	2025-11-28 15:32:55.421855
-2	教室101	RECORD_A718FED6	record-space	0	0	设备 1764341213886942524 的自动创建监控录像空间	1764341213886942524	2025-11-28 15:32:55.434034	2025-11-28 15:32:55.434035
-4	食堂设备	RECORD_D442AA20	record-space	0	0	设备 1764340342947424339 的自动创建监控录像空间	1764340342947424339	2025-11-28 15:32:55.45335	2025-11-28 15:52:34.23884
-3	大门设备	RECORD_9977C98A	record-space	0	0	设备 1764341204704370850 的自动创建监控录像空间	1764341204704370850	2025-11-28 15:32:55.443836	2025-11-28 15:52:41.821362
 \.
 
 
@@ -2537,14 +3546,26 @@ COPY public.region_model_service (id, region_id, service_name, service_url, serv
 
 
 --
+-- Data for Name: regulation_rule; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.regulation_rule (id, rule_name, rule_code, scene_type, rule_type, rule_description, severity, is_enabled, sort_order, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: regulation_rule_detail; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.regulation_rule_detail (id, regulation_rule_id, rule_name, rule_description, priority, trigger_conditions, is_enabled, sort_order, created_at, updated_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: snap_space; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 COPY public.snap_space (id, space_name, space_code, bucket_name, save_mode, save_time, description, device_id, created_at, updated_at) FROM stdin;
-3	教室101	SPACE_780FFEA5	snap-space	0	0	设备 1764341213886942524 的自动创建抓拍空间	1764341213886942524	2025-11-28 14:46:53.899214	2025-11-28 14:46:53.899215
-4	教室102	SPACE_058CA8B6	snap-space	0	0	设备 1764341221624781420 的自动创建抓拍空间	1764341221624781420	2025-11-28 14:47:01.644924	2025-11-28 14:47:01.644926
-1	食堂设备	SPACE_E593A3AE	snap-space	0	0	设备 1764340342947424339 的自动创建抓拍空间	1764340342947424339	2025-11-28 14:32:22.972691	2025-11-28 15:52:34.234758
-2	大门设备	SPACE_E8384A8F	snap-space	0	0	设备 1764341204704370850 的自动创建抓拍空间	1764341204704370850	2025-11-28 14:46:44.72674	2025-11-28 15:52:41.809909
 \.
 
 
@@ -2561,6 +3582,30 @@ COPY public.snap_task (id, task_name, task_code, space_id, device_id, pusher_id,
 --
 
 COPY public.sorter (id, sorter_name, sorter_code, sorter_type, sort_order, description, is_enabled, status, server_ip, port, process_id, last_heartbeat, log_path, task_id, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: stream_forward_task; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.stream_forward_task (id, task_name, task_code, output_format, output_quality, output_bitrate, status, is_enabled, exception_reason, service_server_ip, service_port, service_process_id, service_last_heartbeat, service_log_path, total_streams, last_process_time, last_success_time, description, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: stream_forward_task_device; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.stream_forward_task_device (stream_forward_task_id, device_id, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: streaming_session; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.streaming_session (id, llm_model_id, llm_model_name, prompt, video_config, status, websocket_status, processed_frames, duration_seconds, created_at, updated_at, started_at, stopped_at) FROM stdin;
 \.
 
 
@@ -2601,10 +3646,17 @@ SELECT pg_catalog.setval('public.detection_region_id_seq', 1, false);
 
 
 --
+-- Name: device_detection_region_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.device_detection_region_id_seq', 1, false);
+
+
+--
 -- Name: device_directory_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.device_directory_id_seq', 7, true);
+SELECT pg_catalog.setval('public.device_directory_id_seq', 1, false);
 
 
 --
@@ -2629,6 +3681,20 @@ SELECT pg_catalog.setval('public.image_id_seq', 1, false);
 
 
 --
+-- Name: llm_config_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.llm_config_id_seq', 1, false);
+
+
+--
+-- Name: llm_inference_record_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.llm_inference_record_id_seq', 1, false);
+
+
+--
 -- Name: nvr_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
@@ -2639,7 +3705,7 @@ SELECT pg_catalog.setval('public.nvr_id_seq', 1, false);
 -- Name: playback_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.playback_id_seq', 23, true);
+SELECT pg_catalog.setval('public.playback_id_seq', 1, false);
 
 
 --
@@ -2653,7 +3719,7 @@ SELECT pg_catalog.setval('public.pusher_id_seq', 1, false);
 -- Name: record_space_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.record_space_id_seq', 4, true);
+SELECT pg_catalog.setval('public.record_space_id_seq', 1, false);
 
 
 --
@@ -2664,10 +3730,24 @@ SELECT pg_catalog.setval('public.region_model_service_id_seq', 1, false);
 
 
 --
+-- Name: regulation_rule_detail_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.regulation_rule_detail_id_seq', 1, false);
+
+
+--
+-- Name: regulation_rule_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.regulation_rule_id_seq', 1, false);
+
+
+--
 -- Name: snap_space_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.snap_space_id_seq', 4, true);
+SELECT pg_catalog.setval('public.snap_space_id_seq', 1, false);
 
 
 --
@@ -2682,6 +3762,13 @@ SELECT pg_catalog.setval('public.snap_task_id_seq', 1, false);
 --
 
 SELECT pg_catalog.setval('public.sorter_id_seq', 1, false);
+
+
+--
+-- Name: stream_forward_task_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.stream_forward_task_id_seq', 1, false);
 
 
 --
@@ -2740,6 +3827,14 @@ ALTER TABLE ONLY public.detection_region
 
 
 --
+-- Name: device_detection_region device_detection_region_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_detection_region
+    ADD CONSTRAINT device_detection_region_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: device_directory device_directory_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2793,6 +3888,30 @@ ALTER TABLE ONLY public.frame_extractor
 
 ALTER TABLE ONLY public.image
     ADD CONSTRAINT image_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: llm_config llm_config_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.llm_config
+    ADD CONSTRAINT llm_config_name_key UNIQUE (name);
+
+
+--
+-- Name: llm_config llm_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.llm_config
+    ADD CONSTRAINT llm_config_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: llm_inference_record llm_inference_record_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.llm_inference_record
+    ADD CONSTRAINT llm_inference_record_pkey PRIMARY KEY (id);
 
 
 --
@@ -2860,6 +3979,30 @@ ALTER TABLE ONLY public.region_model_service
 
 
 --
+-- Name: regulation_rule_detail regulation_rule_detail_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regulation_rule_detail
+    ADD CONSTRAINT regulation_rule_detail_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: regulation_rule regulation_rule_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regulation_rule
+    ADD CONSTRAINT regulation_rule_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: regulation_rule regulation_rule_rule_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regulation_rule
+    ADD CONSTRAINT regulation_rule_rule_code_key UNIQUE (rule_code);
+
+
+--
 -- Name: snap_space snap_space_device_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2916,11 +4059,51 @@ ALTER TABLE ONLY public.sorter
 
 
 --
+-- Name: stream_forward_task_device stream_forward_task_device_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stream_forward_task_device
+    ADD CONSTRAINT stream_forward_task_device_pkey PRIMARY KEY (stream_forward_task_id, device_id);
+
+
+--
+-- Name: stream_forward_task stream_forward_task_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stream_forward_task
+    ADD CONSTRAINT stream_forward_task_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: stream_forward_task stream_forward_task_task_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stream_forward_task
+    ADD CONSTRAINT stream_forward_task_task_code_key UNIQUE (task_code);
+
+
+--
+-- Name: streaming_session streaming_session_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.streaming_session
+    ADD CONSTRAINT streaming_session_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: tracking_target tracking_target_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tracking_target
     ADD CONSTRAINT tracking_target_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: algorithm_model_service algorithm_model_service_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.algorithm_model_service
+    ADD CONSTRAINT algorithm_model_service_task_id_fkey FOREIGN KEY (task_id) REFERENCES public.algorithm_task(id) ON DELETE CASCADE;
 
 
 --
@@ -2940,6 +4123,14 @@ ALTER TABLE ONLY public.algorithm_task_device
 
 
 --
+-- Name: algorithm_task algorithm_task_llm_model_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.algorithm_task
+    ADD CONSTRAINT algorithm_task_llm_model_id_fkey FOREIGN KEY (llm_model_id) REFERENCES public.llm_config(id) ON DELETE SET NULL;
+
+
+--
 -- Name: algorithm_task algorithm_task_space_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2953,6 +4144,22 @@ ALTER TABLE ONLY public.algorithm_task
 
 ALTER TABLE ONLY public.detection_region
     ADD CONSTRAINT detection_region_image_id_fkey FOREIGN KEY (image_id) REFERENCES public.image(id) ON DELETE SET NULL;
+
+
+--
+-- Name: device_detection_region device_detection_region_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_detection_region
+    ADD CONSTRAINT device_detection_region_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON DELETE CASCADE;
+
+
+--
+-- Name: device_detection_region device_detection_region_image_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_detection_region
+    ADD CONSTRAINT device_detection_region_image_id_fkey FOREIGN KEY (image_id) REFERENCES public.image(id) ON DELETE SET NULL;
 
 
 --
@@ -2996,6 +4203,14 @@ ALTER TABLE ONLY public.image
 
 
 --
+-- Name: llm_inference_record llm_inference_record_llm_model_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.llm_inference_record
+    ADD CONSTRAINT llm_inference_record_llm_model_id_fkey FOREIGN KEY (llm_model_id) REFERENCES public.llm_config(id) ON DELETE SET NULL;
+
+
+--
 -- Name: record_space record_space_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3009,6 +4224,14 @@ ALTER TABLE ONLY public.record_space
 
 ALTER TABLE ONLY public.region_model_service
     ADD CONSTRAINT region_model_service_region_id_fkey FOREIGN KEY (region_id) REFERENCES public.detection_region(id) ON DELETE CASCADE;
+
+
+--
+-- Name: regulation_rule_detail regulation_rule_detail_regulation_rule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regulation_rule_detail
+    ADD CONSTRAINT regulation_rule_detail_regulation_rule_id_fkey FOREIGN KEY (regulation_rule_id) REFERENCES public.regulation_rule(id) ON DELETE CASCADE;
 
 
 --
@@ -3044,6 +4267,30 @@ ALTER TABLE ONLY public.snap_task
 
 
 --
+-- Name: stream_forward_task_device stream_forward_task_device_device_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stream_forward_task_device
+    ADD CONSTRAINT stream_forward_task_device_device_id_fkey FOREIGN KEY (device_id) REFERENCES public.device(id) ON DELETE CASCADE;
+
+
+--
+-- Name: stream_forward_task_device stream_forward_task_device_stream_forward_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stream_forward_task_device
+    ADD CONSTRAINT stream_forward_task_device_stream_forward_task_id_fkey FOREIGN KEY (stream_forward_task_id) REFERENCES public.stream_forward_task(id) ON DELETE CASCADE;
+
+
+--
+-- Name: streaming_session streaming_session_llm_model_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.streaming_session
+    ADD CONSTRAINT streaming_session_llm_model_id_fkey FOREIGN KEY (llm_model_id) REFERENCES public.llm_config(id) ON DELETE SET NULL;
+
+
+--
 -- Name: tracking_target tracking_target_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3055,5 +4302,5 @@ ALTER TABLE ONLY public.tracking_target
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 4gAEOwsWVYfT8nNseRDEN3xDGczNWFyhrzhKTXKfO9RhsikdrJqFPuyROgi28sH
+\unrestrict 514UTGdllHDJRrPq5M7gcBVdjchVy357G3BLPSdpoKXI4sxJcglUiGeeTGaouZi
 
