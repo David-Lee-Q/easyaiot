@@ -3,6 +3,73 @@ import type { Rule } from 'ant-design-vue/es/form';
 import corpMessage from '@/assets/images/corp-message.png';
 import feishuLogo from '@/assets/images/notice/feishu.png';
 
+/** 模板元信息（用于判断推送是否需要用户分组） */
+export type PushTemplateMeta = {
+  radioType?: string;
+  webHook?: string;
+};
+
+/**
+ * 推送任务是否需要选择用户分组
+ * - 短信/邮件：必须
+ * - HTTP/飞书：Webhook 在模板中，不需要
+ * - 企微/钉钉：仅「工作通知方式」需要；群机器人不需要
+ */
+export function needsPushUserGroup(
+  msgType: number | string | null | undefined,
+  templateMeta?: PushTemplateMeta | null,
+): boolean {
+  const t = String(msgType ?? '');
+  if (t === '5' || t === '7') return false;
+  if (t === '1' || t === '2' || t === '3') return true;
+  if (t === '4' || t === '6') {
+    if (!templateMeta) return false;
+    const { radioType, webHook } = templateMeta;
+    if (radioType === '群机器人消息') return false;
+    if (webHook && String(webHook).trim()) return false;
+    return radioType === '工作通知方式';
+  }
+  return true;
+}
+
+// 消息模板表单（不含推送专用字段）
+export const templateFormSchemas = ({ isVariable }) => {
+  return [
+    {
+      field: 'id',
+      component: 'Input',
+      colProps: { span: 0 },
+    },
+    {
+      field: 'msgName',
+      component: 'Input',
+      required: true,
+      label: '模板名称',
+    },
+    {
+      field: 'userGroupId',
+      component: 'Input',
+      label: '默认用户分组',
+      slot: 'userGroupId',
+      helpMessage: '算法任务告警通知时从此分组解析默认通知人（可选）',
+      ifShow: ({ values }) => {
+        const msgType = String(values?.msgType ?? '');
+        if (msgType === '5' || msgType === '7') return false;
+        if (values?.radioType === '群机器人消息') return false;
+        return true;
+      },
+    },
+    {
+      field: 'variableDefinitions',
+      label: '变量列表',
+      component: 'Input',
+      slot: 'variableDefinitions',
+      colProps: { span: 24 },
+      show: () => isVariable?.value,
+    },
+  ];
+};
+
 // 表单
 export const formSchemas = ({ isVariable }) => {
   return [
@@ -14,36 +81,57 @@ export const formSchemas = ({ isVariable }) => {
       },
     },
     {
+      field: 'msgType',
+      component: 'Input',
+      colProps: {
+        span: 0,
+      },
+    },
+    {
+      field: 'templateRadioType',
+      component: 'Input',
+      colProps: { span: 0 },
+    },
+    {
+      field: 'templateWebHook',
+      component: 'Input',
+      colProps: { span: 0 },
+    },
+    {
       field: 'msgName',
       component: 'Input',
       required: true,
-      label: '消息名称',
+      label: '推送名称',
+    },
+    {
+      field: 'refTemplateId',
+      component: 'Select',
+      required: true,
+      label: '消息模板',
+      slot: 'refTemplateId',
     },
     {
       field: 'userGroupId',
       component: 'Input',
       label: '用户分组',
       slot: 'userGroupId',
+      helpMessage: '工作通知、短信、邮件需选择收件人分组；群机器人/Webhook 类模板无需分组',
       dynamicRules: ({ values }) => {
-        const msgType = String(values?.msgType ?? '');
-        if (msgType === '5' || msgType === '7') {
-          return [];
-        }
-        if (values?.radioType === '群机器人消息') {
+        if (
+          !needsPushUserGroup(values?.msgType, {
+            radioType: values?.templateRadioType,
+            webHook: values?.templateWebHook,
+          })
+        ) {
           return [];
         }
         return [{ required: true, message: '请选择用户分组', trigger: ['change', 'blur'] }];
       },
-      ifShow: ({ values }) => {
-        const msgType = String(values?.msgType ?? '');
-        if (msgType === '5' || msgType === '7') {
-          return false;
-        }
-        if (values?.radioType === '群机器人消息') {
-          return false;
-        }
-        return true;
-      },
+      ifShow: ({ values }) =>
+        needsPushUserGroup(values?.msgType, {
+          radioType: values?.templateRadioType,
+          webHook: values?.templateWebHook,
+        }),
     },
     {
       field: 'variableDefinitions',
