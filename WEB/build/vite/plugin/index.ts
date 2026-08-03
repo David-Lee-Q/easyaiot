@@ -10,6 +10,7 @@ import { configHtmlPlugin } from './html'
 import { configCompressPlugin } from './compress'
 import { configVisualizerConfig } from './visualizer'
 import { configSvgIconsPlugin } from './svgSprite'
+import { configWarmupPlugin } from './warmup'
 
 export function createVitePlugins(viteEnv: ViteEnv, isBuild: boolean) {
   const { VITE_BUILD_COMPRESS, VITE_BUILD_COMPRESS_DELETE_ORIGIN_FILE } = viteEnv
@@ -39,6 +40,10 @@ export function createVitePlugins(viteEnv: ViteEnv, isBuild: boolean) {
 
   // rollup-plugin-visualizer
   vitePlugins.push(configVisualizerConfig())
+
+  // 开发模式启动时预热路由页面，消除首次访问的按需编译延迟
+  if (!isBuild)
+    vitePlugins.push(configWarmupPlugin())
 
   // The following plugins only work in the production environment
   if (isBuild) {

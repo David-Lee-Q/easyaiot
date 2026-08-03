@@ -49,9 +49,25 @@ while [ $WAITED -lt $MAX_WAIT ]; do
     WAITED=$((WAITED + 2))
     if ss -tlnp | grep -q ":${FRONTEND_PORT} "; then
         echo "[INFO] Frontend started successfully on port ${FRONTEND_PORT}"
-        exit 0
+        break
     fi
 done
 
-echo "[ERROR] Frontend failed to start within ${MAX_WAIT}s"
-exit 1
+if ! ss -tlnp | grep -q ":${FRONTEND_PORT} "; then
+    echo "[ERROR] Frontend failed to start within ${MAX_WAIT}s"
+    exit 1
+fi
+
+# 等待路由页面预热完成（编译所有页面模块，消除菜单切换的按需编译延迟）
+WARM_TIMEOUT=180
+WARM_WAITED=0
+while [ $WARM_WAITED -lt $WARM_TIMEOUT ]; do
+    sleep 3
+    WARM_WAITED=$((WARM_WAITED + 3))
+    if grep -q "\[warmup\] pre-compiled" "${LOGDIR}/web.log"; then
+        echo "[INFO] Route modules pre-compiled (${WARM_WAITED}s), menu switching is fast"
+        exit 0
+    fi
+done
+echo "[WARN] Warmup not finished within ${WARM_TIMEOUT}s, server still usable"
+exit 0

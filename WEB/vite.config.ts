@@ -54,6 +54,13 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
             ignored: ['**/node_modules/**', '**/.git/**', '**/__pycache__/**'],
           },
     },
+    preview: {
+      // 生产构建产物预览：预编译所有页面，菜单切换无需按需编译
+      host: true,
+      port: VITE_PORT,
+      allowedHosts: ['.cosmoplat.cn', '.cosmoplat.com', '.cosmoplat.net'],
+      proxy: createProxy(VITE_PROXY),
+    },
     resolve: {
       alias: [
         {
@@ -74,7 +81,9 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
       target: 'esnext',
       cssTarget: 'chrome80',
       outDir: OUTPUT_DIR,
-      // minify: 'terser',
+      // 沙箱内存受限时设 VITE_MINIFY=false 跳过压缩，降低构建内存占用
+      minify: viteEnv.VITE_MINIFY === false ? false : 'esbuild',
+      cssMinify: viteEnv.VITE_MINIFY === false ? false : undefined,
       /**
        * 当 minify=“minify:'terser'” 解开注释
        * Uncomment when minify="minify:'terser'"
