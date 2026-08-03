@@ -22,52 +22,69 @@
       </Tabs>
 
       <div class="node-tab-content">
-        <ClusterDashboard v-if="tabMounted['1']" v-show="state.activeKey === '1'" />
-        <NodeManage v-if="tabMounted['2']" v-show="state.activeKey === '2'" />
-        <AgentEnvBatch
+        <component
+          :is="TAB_COMPONENTS['1']"
+          v-if="tabMounted['1']"
+          v-show="state.activeKey === '1'"
+        />
+        <component
+          :is="TAB_COMPONENTS['2']"
+          v-if="tabMounted['2']"
+          v-show="state.activeKey === '2'"
+        />
+        <component
+          :is="TAB_COMPONENTS['3']"
           v-if="tabMounted['3']"
           v-show="state.activeKey === '3'"
           :initial-node-id="selectedNodeId"
           :initial-node-ids="selectedNodeIds"
         />
-        <StorageEnvBatch
+        <component
+          :is="TAB_COMPONENTS['4']"
           v-if="tabMounted['4']"
           v-show="state.activeKey === '4'"
           :initial-node-ids="selectedNodeIds"
         />
-        <MediaEnvBatch
+        <component
+          :is="TAB_COMPONENTS['5']"
           v-if="tabMounted['5']"
           v-show="state.activeKey === '5'"
           :initial-node-id="selectedNodeId"
           :initial-node-ids="selectedNodeIds"
         />
-        <MqttEnvBatch
+        <component
+          :is="TAB_COMPONENTS['10']"
           v-if="tabMounted['10']"
           v-show="state.activeKey === '10'"
           :initial-node-id="selectedNodeId"
           :initial-node-ids="selectedNodeIds"
         />
-        <FfmpegEnvTab
+        <component
+          :is="TAB_COMPONENTS['6']"
           v-if="tabMounted['6']"
           v-show="state.activeKey === '6'"
           :initial-node-ids="selectedNodeIds"
         />
-        <VideoWorkloadInit
+        <component
+          :is="TAB_COMPONENTS['7']"
           v-if="tabMounted['7']"
           v-show="state.activeKey === '7'"
           :initial-node-ids="selectedNodeIds"
         />
-        <AiWorkloadInit
+        <component
+          :is="TAB_COMPONENTS['8']"
           v-if="tabMounted['8']"
           v-show="state.activeKey === '8'"
           :initial-node-ids="selectedNodeIds"
         />
-        <LlmDeployInit
+        <component
+          :is="TAB_COMPONENTS['9']"
           v-if="tabMounted['9']"
           v-show="state.activeKey === '9'"
           :initial-node-ids="selectedNodeIds"
         />
-        <TransformWorkloadInit
+        <component
+          :is="TAB_COMPONENTS['11']"
           v-if="tabMounted['11']"
           v-show="state.activeKey === '11'"
           :initial-node-ids="selectedNodeIds"
@@ -78,25 +95,28 @@
 </template>
 
 <script lang="ts" setup>
-import { onMounted, reactive, ref, watch } from 'vue';
+import { defineAsyncComponent, onMounted, reactive, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
 import { TabPane, Tabs } from 'ant-design-vue';
-import AgentEnvBatch from './components/AgentEnvBatch/index.vue';
-import AiWorkloadInit from './components/AiWorkloadInit/index.vue';
-import ClusterDashboard from './components/ClusterDashboard/index.vue';
-import FfmpegEnvTab from './components/FfmpegEnvTab/index.vue';
-import LlmDeployInit from './components/LlmDeployInit/index.vue';
-import MediaEnvBatch from './components/MediaEnvBatch/index.vue';
-import MqttEnvBatch from './components/MqttEnvBatch/index.vue';
-import NodeManage from './components/NodeManage/index.vue';
-import StorageEnvBatch from './components/StorageEnvBatch/index.vue';
-import TransformWorkloadInit from './components/TransformWorkloadInit/index.vue';
-import VideoWorkloadInit from './components/VideoWorkloadInit/index.vue';
 import { isTransformEnabled } from '@/utils/deployProfile';
 import { NODE_PAGE, resolveLegacyWorkloadTab } from './utils/constants';
 import { useNodePageTabRequest } from './utils/useNodePageTab';
 
 defineOptions({ name: 'ComputeNodeIndex' });
+
+const TAB_COMPONENTS: Record<string, Component> = {
+  '1': defineAsyncComponent(() => import('./components/ClusterDashboard/index.vue')),
+  '2': defineAsyncComponent(() => import('./components/NodeManage/index.vue')),
+  '3': defineAsyncComponent(() => import('./components/AgentEnvBatch/index.vue')),
+  '4': defineAsyncComponent(() => import('./components/StorageEnvBatch/index.vue')),
+  '5': defineAsyncComponent(() => import('./components/MediaEnvBatch/index.vue')),
+  '10': defineAsyncComponent(() => import('./components/MqttEnvBatch/index.vue')),
+  '6': defineAsyncComponent(() => import('./components/FfmpegEnvTab/index.vue')),
+  '7': defineAsyncComponent(() => import('./components/VideoWorkloadInit/index.vue')),
+  '8': defineAsyncComponent(() => import('./components/AiWorkloadInit/index.vue')),
+  '9': defineAsyncComponent(() => import('./components/LlmDeployInit/index.vue')),
+  '11': defineAsyncComponent(() => import('./components/TransformWorkloadInit/index.vue')),
+};
 
 const showTransformTab = isTransformEnabled();
 const NODE_TAB_KEYS = (showTransformTab
