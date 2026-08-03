@@ -42,6 +42,7 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
       // Listening on all local IPs
       host: true,
       port: VITE_PORT,
+      allowedHosts: ['.cosmoplat.cn', '.cosmoplat.com', '.cosmoplat.net'],
       // Load proxy configuration from .env
       proxy,
       // Linux 上 IDE/多进程易占满 inotify，触发 ENOSPC；轮询不占用 file watcher 配额

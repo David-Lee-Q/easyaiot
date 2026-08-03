@@ -695,6 +695,486 @@ compensate third parties for damages caused by usage. All EasyAIoT-related resou
 | ![Alerts](.image/banner/app/app_1003.jpg) | ![Playback](.image/banner/app/app_1004.jpg) | ![Device](.image/banner/app/app_1005.jpg) |
 | ![Messages](.image/banner/app/app_1006.jpg) | ![Profile](.image/banner/app/app_1007.jpg) |  |
 
+## 📘 User Operation Manual
+
+> All features are introduced in menu order with detailed operation instructions. Screenshots are taken from the actual system.
+
+---
+
+### 1. Monitoring Dashboard (Home)
+
+After login, the system lands on the monitoring dashboard providing global situational awareness.
+
+<p style="font-size: 14px; line-height: 1.8; color: #444; margin: 10px 0;">
+<b>Entry</b>: Left menu → Home, or click the "Admin" button at the top of the dashboard
+</p>
+
+| | | |
+|:---:|:---:|:---:|
+| ![Situation](.image/banner/banner1001.png) | ![Overview](.image/banner/banner1076.jpg) | ![Alert](.image/banner/banner1074.jpg) |
+
+**Operations**:
+
+1. **Global Situation Panel**: The top bar displays date/time and platform name. Clicking "Admin" navigates to the cluster management page
+2. **Real-time Alert Polling**: The page refreshes alert list every 5 seconds, showing the latest alert events
+3. **Statistics Dashboard**: Displays key metrics including today's alerts, total cameras, algorithm instances, and model count
+4. **Video Preview**: Multi-channel real-time video stream preview with card/list view toggle
+5. **Alert Handling**: Click alert records to view details, mark as read, assign handlers, and add notes
+
+---
+
+### 2. Video Surveillance
+
+Core video monitoring module for camera management, live preview, snapshots, recordings, and algorithm tasks.
+
+<p style="font-size: 14px; line-height: 1.8; color: #444; margin: 10px 0;">
+<b>Entry</b>: Left menu → Video Surveillance
+</p>
+
+| | | |
+|:---:|:---:|:---:|
+| ![Live](.image/banner/banner1145.jpg) | ![Camera](.image/banner/banner1051.jpg) | ![Map](.image/banner/banner1113.png) |
+
+#### 2.1 Directory Management
+
+- **Add Camera**: Fill in device name, IP address, RTSP URL, username, and password
+- **ONVIF Auto-Discovery**: Automatically scan LAN for ONVIF-compatible cameras, one-click add
+- **Directory Grouping**: Organize cameras into space directories with drag-and-drop sorting
+- **NVR Management**: Add NVR devices to automatically pull channel lists
+
+#### 2.2 Video Preview
+
+- **Live Preview**: Click the preview button on a camera card to open the video player
+- **Multi-Screen**: Support 1/4/9/16 split-screen for simultaneous multi-channel viewing
+- **PTZ Control**: Pan/tilt/zoom controls, preset positions
+- **Snapshot**: One-click screenshot during preview
+
+#### 2.3 Snapshot Management
+
+| | | |
+|:---:|:---:|:---:|
+| ![Snapshot](.image/banner/banner1117.png) | ![Files](.image/banner/banner1118.png) | ![Policy](.image/banner/banner1119.png) |
+
+- **Create Snap Space**: Set storage location, retention days, and capacity quota
+- **Real-time Snap Task**: Select cameras, configure interval (seconds), start immediately
+- **Scheduled Snap Task**: Set daily/weekly schedules with Cron expressions
+- **Image Browsing**: Browse snapshots by timeline, toggle thumbnail/full-size mode
+- **Batch Download/Delete**: Multi-select operations supported
+
+#### 2.4 Recording Management
+
+- **Create Record Space**: Configure storage path, maximum capacity, retention policy
+- **Record Query**: Filter recordings by camera and date range
+- **Playback**: Support 1x/2x/4x/8x speed playback with timeline scrubbing
+- **Clip Download**: Download recordings by specifying time segments
+
+#### 2.5 Map Distribution
+
+| | | |
+|:---:|:---:|:---:|
+| ![Location](.image/banner/banner1114.png) | ![Distribution](.image/banner/banner1115.png) | ![Points](.image/banner/banner1116.png) |
+
+- **Map Annotation**: Mark camera installation locations on the map
+- **Location Search**: Search by place name to quickly locate devices
+- **Device Popup**: Click map markers to show device detail cards with live snapshots, online status, and alert info
+
+#### 2.6 Face/Plate/Scene Pose Libraries
+
+- **Face Library**: Create face libraries, add face images, associate cameras for surveillance
+- **Plate Library**: Add whitelist/blacklist plates with allow/alert rules
+- **Scene Pose Library**: Define specific scene poses (e.g., falling, fighting) with detection rules
+
+#### 2.7 GB28181 National Standard Access
+
+| | | |
+|:---:|:---:|:---:|
+| ![Live](.image/banner/banner1026.jpg) | ![Multi](.image/banner/banner1028.jpg) | ![NVR](.image/banner/banner1106.png) |
+
+- **SIP Device Registration**: Register GB28181-compliant cameras/NVR platforms
+- **Channel Management**: View and manage GB28181 device video channels
+- **Cloud Recording**: Query and playback cloud recordings for GB28181 devices
+- **Device Recording**: View locally stored recordings on devices
+
+---
+
+### 3. Cluster Management
+
+<p style="font-size: 14px; line-height: 1.8; color: #444; margin: 10px 0;">
+<b>Entry</b>: Left menu → Cluster, or click "Admin" on the dashboard header
+</p>
+
+| | | |
+|:---:|:---:|:---:|
+| ![Overview](.image/banner/banner1127.jpg) | ![Node](.image/banner/banner1129.jpg) | ![Schedule](.image/banner/banner1132.jpg) |
+
+#### 3.1 Cluster Dashboard
+
+- **Cluster Overview**: Total nodes, online/offline count, GPU utilization, memory usage
+- **GPU VRAM Overview**: GPU memory allocation and usage trends per node
+- **Disk Storage Overview**: Disk usage per node
+- **Node Load Charts**: CPU, memory, network IO trend charts
+
+#### 3.2 Server Nodes
+
+- **Add Node**: Enter node IP, SSH port, credentials; system auto-deploys Agent
+- **Onboarding Guide**: Step-by-step wizard after creation (Environment Check → Storage Config → Media Stack → AI Stack → Deployment Complete)
+- **Node Details**: View CPU/GPU/memory/disk/network details
+- **Maintenance Mode**: Suspend task scheduling on a node for hardware maintenance
+- **Delete Node**: Remove a node from the cluster
+
+#### 3.3 Environment Deployment
+
+| | | |
+|:---:|:---:|:---:|
+| ![List](.image/banner/banner1133.jpg) | ![Status](.image/banner/banner1134.jpg) | ![Config](.image/banner/banner1135.jpg) |
+
+- **Agent Deploy**: Batch deploy EasyAIoT Agent to new nodes
+- **Storage Stack**: Configure distributed storage (MinIO S3, NFS mounts, etc.)
+- **Media Stack**: Deploy streaming services (SRS, ZLMediaKit, etc.)
+- **FFmpeg Environment**: Batch configure FFmpeg transcoding nodes
+- **Video Workload**: Deploy video analysis engines (AI inference services)
+- **MQTT Stack**: Deploy MQTT Broker for IoT device messaging
+- **AI Workload**: Deploy model inference services (YOLO, SAM, etc.)
+- **LLM Deploy**: Deploy large language model inference services (e.g., Qwen)
+- **Transform Workload**: Deploy TRANSFORM data forwarding engine
+
+#### 3.4 Workload Batch Operations
+
+- **Batch Onboarding**: Select multiple nodes for batch workload deployment
+- **Batch FFmpeg**: Batch configure FFmpeg transcoding parameters and resource quotas
+- **Deployment Progress**: Real-time monitoring of deployment stages with logs
+
+---
+
+### 4. Device Management (IoT)
+
+Full lifecycle management of IoT devices: registration, data model, data collection, and control.
+
+<p style="font-size: 14px; line-height: 1.8; color: #444; margin: 10px 0;">
+<b>Entry</b>: Left menu → Device Management
+</p>
+
+| | | |
+|:---:|:---:|:---:|
+| ![Device](.image/banner/banner1153.jpg) | ![Detail](.image/banner/banner1154.jpg) | ![Status](.image/banner/banner1155.jpg) |
+
+#### 4.1 Device List
+
+- **Add Device**: Select product, enter device name/number, configure auth credentials
+- **Device Cards**: Card-style display with online status and latest telemetry data
+- **Search & Filter**: Filter by name, number, product, status
+- **Batch Operations**: Enable/disable/delete devices in batch
+
+#### 4.2 Device Details
+
+| | | |
+|:---:|:---:|:---:|
+| ![Attribute](.image/banner/banner1156.jpg) | ![Service](.image/banner/banner1157.jpg) | ![Event](.image/banner/banner1158.jpg) |
+
+- **Device Info**: Basic info, product, auth credentials
+- **Data Model Attributes**: Reported attribute values with historical trend charts
+- **Service Calls**: Issue service call commands to devices (sync/async)
+- **Event Records**: Device-reported event history
+- **Device Shadow**: View desired vs. reported state differences
+- **Sub-devices**: Manage gateway sub-device list
+
+#### 4.3 Device Control
+
+- **Attribute Write**: Issue attribute set commands with desired value configuration
+- **Topic Management**: View MQTT topic subscriptions per device
+- **Device Logs**: Query connect/disconnect/command/telemetry logs
+
+#### 4.4 Monitoring & Alerts
+
+- **Live Data Dashboard**: Real-time telemetry chart display
+- **Threshold Rules**: Configure attribute thresholds for auto-alerting
+- **Device Map**: Show device locations and statuses on map
+
+#### 4.5 Product Management
+
+| | | |
+|:---:|:---:|:---:|
+| ![Data Model](.image/banner/banner1149.jpg) | ![Product](.image/banner/banner1151.jpg) | ![Detail](.image/banner/banner1152.jpg) |
+
+- **Create Product**: Define name, node type (direct/gateway), protocol (MQTT/TCP/HTTP/Modbus/OPC UA)
+- **Data Model**: Define attributes (read-write/read-only), services (sync/async), events
+- **Transport Config**: Configure data parsing scripts and topic templates
+- **Related Cameras**: Associate cameras with products for IoT-video integration
+
+---
+
+### 5. OTA Upgrade
+
+Manage device firmware packages and upgrade tasks.
+
+| | | |
+|:---:|:---:|:---:|
+| ![OTA](.image/banner/banner1179.jpg) | ![Firmware](.image/banner/banner1180.jpg) | ![Task](.image/banner/banner1181.jpg) |
+
+- **Create Package**: Upload firmware, enter version and changelog
+- **Create Task**: Select device scope (all/by group/by tag), set strategy (immediate/scheduled/canary)
+- **Progress Monitor**: Real-time upgrade status and progress per device
+
+---
+
+### 6. Data Annotation
+
+Prepare annotated datasets for AI model training.
+
+| | | |
+|:---:|:---:|:---:|
+| ![Management](.image/banner/banner1015.png) | ![Annotation](.image/banner/banner1027.png) | ![Task](.image/banner/banner1016.jpg) |
+
+#### 6.1 Dataset Management
+
+- **Create Dataset**: Choose type (image/video), enter name and description
+- **Import Images**: Local upload, MinIO sync, bulk URL import
+- **Import Videos**: Upload video files; system auto-extracts frames
+- **Data Tags**: Create and manage classification tag hierarchy
+
+#### 6.2 Annotation Tools
+
+| | | |
+|:---:|:---:|:---:|
+| ![Tool](.image/banner/banner1059.jpg) | ![Preview](.image/banner/banner1060.jpg) | ![Review](.image/banner/banner1110.png) |
+
+- **Bounding Box**: Drag mouse to draw detection boxes, assign label categories
+- **Polygon Annotation**: For instance segmentation tasks, precisely outline object contours
+- **SAM Smart Annotation**: Zero-shot auto-annotation using Segment Anything Model; click target to auto-generate masks
+- **Annotation Review**: Reviewers confirm/reject annotation results
+
+#### 6.3 Frame Extraction Tasks
+
+- **Create Task**: Select video files, set extraction interval (by seconds/frames)
+- **Bulk Import**: Bulk import videos from MinIO for frame extraction
+
+---
+
+### 7. Model Training
+
+Manage the full AI model lifecycle: training, evaluation, export, and deployment.
+
+| | | |
+|:---:|:---:|:---:|
+| ![Training](.image/banner/banner1019.jpg) | ![Task](.image/banner/banner1020.jpg) | ![Evaluation](.image/banner/banner1018.jpg) |
+
+#### 7.1 Model Management
+
+- **Model List**: All imported/trained models with name, type, version, and size
+- **Import Model**: Upload PyTorch/ONNX/TensorRT format model files
+- **Model Details**: View architecture, parameter count, input/output specs
+
+#### 7.2 Training Tasks
+
+| | | |
+|:---:|:---:|:---:|
+| ![Progress](.image/banner/banner1024.jpg) | ![Params](.image/banner/banner1017.jpg) | ![Logs](.image/banner/banner1022.jpg) |
+
+- **Create Task**: Select model, dataset; set hyperparameters (learning rate, batch size, epochs)
+- **Distributed Training**: Multi-GPU distributed training with auto load balancing
+- **Training Monitor**: Live Loss curve, accuracy curve, GPU utilization
+- **Training Logs**: Full training log output
+
+#### 7.3 Model Inference
+
+- **Image Inference**: Upload images for single/batch inference; view detection/classification/segmentation results
+- **Video Inference**: Select video files for real-time inference analysis
+- **Inference Service**: Deploy model as online inference service with REST API
+
+| | | |
+|:---:|:---:|:---:|
+| ![Inference](.image/banner/banner1040.jpg) | ![Result](.image/banner/banner1043.jpg) | ![Service](.image/banner/banner1045.jpg) |
+
+#### 7.4 Model Deployment
+
+- **Create Service**: Select model version, set replica count, GPU/CPU resource quotas
+- **Auto-scaling**: Request-based automatic scaling of replicas
+- **Service Details**: Running status, invocation count, latency stats
+- **Service Logs**: Real-time inference service logs
+
+---
+
+### 8. Rule Engine
+
+Achieve full-chain automation: device data → rule trigger → action execution.
+
+<p style="font-size: 14px; line-height: 1.8; color: #444; margin: 10px 0;">
+<b>Entry</b>: Left menu → Rule Engine
+</p>
+
+| | | |
+|:---:|:---:|:---:|
+| ![Rule](.image/banner/banner1013.jpg) | ![Orchestration](.image/banner/banner1014.png) |  |
+
+- **Rule Chain List**: Card-style display of all rule chains with name, status, last update
+- **Create Rule Chain**: Open Node-RED visual editor, drag and drop nodes to build logic
+- **Node Types**: MQTT in/out, condition, data transformation, HTTP request, alert output, database write, etc.
+- **Debug Mode**: Online debugging to trace message flow through the rule chain
+- **Enable/Disable**: Toggle rule chain active status
+
+---
+
+### 9. Alert Center
+
+Centralized management of all alert events: viewing, handling, and statistics.
+
+| | | |
+|:---:|:---:|:---:|
+| ![Event](.image/banner/banner1089.jpg) | ![Handle](.image/banner/banner1090.jpg) | ![Stats](.image/banner/banner1071.jpg) |
+
+#### 9.1 Alert List
+
+- **Alert Query**: Filter by time range, severity (critical/warning/info), status
+- **Alert Details**: Click record to view full info including trigger conditions, related device, alert screenshot
+- **Batch Operations**: Batch mark as read, batch assign handlers
+- **Alert Handling**: Fill in handling comments, upload attachments, mark as resolved
+
+#### 9.2 Alert Map
+
+- **Map Distribution**: Heatmap display of alert distribution density
+- **Regional Stats**: Alert counts and types by administrative region
+
+---
+
+### 10. Notification Management
+
+Manage message push templates and tasks.
+
+| | | |
+|:---:|:---:|:---:|
+| ![Notification](.image/banner/banner1029.jpg) | ![Config](.image/banner/banner1030.jpg) | ![List](.image/banner/banner1072.jpg) |
+
+- **Message Template**: Create/edit internal message/SMS/email/WeCom/DingTalk/Feishu templates
+- **Message Push**: Create push tasks, select target users/groups, set push time
+- **Channel Config**: Configure auth for each messaging channel (SMS signature, email server, WeCom app, etc.)
+
+---
+
+### 11. Data Forwarding (TRANSFORM)
+
+Forward platform data to external systems (MES/ERP/CRM/WMS) by contract definition, supporting multiple protocols and formats.
+
+<p style="font-size: 14px; line-height: 1.8; color: #444; margin: 10px 0;">
+<b>Entry</b>: Left menu → Data Forwarding
+</p>
+
+- **Party Management**: Define external systems with protocol and address configuration
+- **Contract Management**: Define business contracts with trigger conditions, field mappings, transformation rules
+- **Mapping Editor**: Visual source-to-target field mapping configuration
+- **Pipeline Config**: Configure data processing pipelines (Filter → Transform → Format → Route)
+- **Trace Panel**: View execution logs and chain traces for data forwarding
+
+---
+
+### 12. Visualization & SCADA
+
+Build data visualization dashboards and industrial SCADA HMI screens with zero code.
+
+| | | |
+|:---:|:---:|:---:|
+| ![Project](.image/banner/banner1185.png) | ![SCADA](.image/banner/banner1186.png) | ![Edit](.image/banner/banner1187.png) |
+
+#### 12.1 Project Management
+
+- **Create Dashboard**: Choose template or blank canvas, define dimensions and name
+- **Template Market**: Select from preset industry templates for quick start
+
+#### 12.2 SCADA Editor
+
+| | | |
+|:---:|:---:|:---:|
+| ![Components](.image/banner/banner1189.png) | ![DataSource](.image/banner/banner1190.png) | ![Publish](.image/banner/banner1191.png) |
+
+- **Drag-and-Drop Layout**: Drag charts (line/bar/pie/gauge/map), text, images from component library
+- **Data Source Binding**: Bind components to API, WebSocket, or static JSON data sources
+- **Style Config**: Customize colors, fonts, and animation effects
+- **Publish & Deploy**: One-click publish after editing; generates accessible dashboard URL
+- **Asset Management**: Manage static assets (images, videos) used in dashboards
+
+---
+
+### 13. System Management
+
+Platform administration: users, roles, menus, tenants, and more.
+
+| | | |
+|:---:|:---:|:---:|
+| ![User](.image/banner/banner1003.png) | ![Permission](.image/banner/banner1004.png) | ![Menu](.image/banner/banner1005.png) |
+
+#### 13.1 User Management
+
+- **User List**: View, search, filter system users
+- **Add User**: Enter username, password, nickname, email, phone
+- **Assign Roles**: Assign one or more roles to users
+- **Reset Password**: Admin can reset any user's password
+- **Enable/Disable**: Control account availability
+
+#### 13.2 Role Management
+
+- **Create Role**: Define role name and identifier
+- **Permission Assignment**: Check menu permissions with full/half-select support
+- **Data Scope**: Set role data scope (all/dept/dept+children/self only)
+- **Role Copy**: Quick-created from existing role
+
+#### 13.3 Menu Management
+
+- **Menu Tree**: Tree-structured system menu display
+- **Add Menu**: Configure name, route path, icon, sort order, visibility
+- **Button Permission**: Add button-level permission identifiers (add, edit, delete)
+
+#### 13.4 Department Management
+
+- **Org Tree**: Tree display of department hierarchy
+- **Add/Edit Dept**: Configure name, manager, sort order
+- **Drag Reorganize**: Drag and drop to change parent-child relationship
+
+#### 13.5 Position Management
+
+- Manage position list, assign positions to users
+
+#### 13.6 Dictionary Management
+
+- **Dict Type**: Manage dictionary categories (gender, status, type, etc.)
+- **Dict Data**: Manage key-value pairs under each dictionary type
+
+#### 13.7 Tenant Management
+
+- **Tenant List**: Manage multi-tenant information
+- **Tenant Package**: Assign feature packages to tenants
+
+#### 13.8 Additional Management
+
+- **OAuth2 Client**: Manage OAuth2 client credentials for third-party app integration
+- **Notice Announcements**: Publish system notices
+- **Internal Messages**: View and manage internal messages
+- **Operation Logs**: Query user operation history
+- **Login Logs**: Query user login history
+
+#### 13.9 Personal Center
+
+- **Personal Info**: View/edit profile, change password
+- **Internal Messages**: View personal message list with mark-as-read support
+
+---
+
+### 14. Infrastructure
+
+System operations and monitoring tools.
+
+- **API Access Log**: View REST API call logs with path, parameters, and duration
+- **API Error Log**: Centralized view of API exceptions and errors
+- **Server Monitor**: Real-time CPU/memory/disk/JVM/network stats (based on OSHI)
+- **Redis Monitor**: Redis connection info, memory usage, hit rate, key count
+- **Druid Monitor**: Database connection pool status, SQL execution stats
+- **Scheduled Tasks**: Manage Quartz tasks; pause/resume/execute immediately
+- **Code Generator**: Auto-generate CRUD code from database table schema
+- **Parameter Config**: Manage dynamic system configuration parameters
+- **File Management**: View and manage file storage (local/MinIO/S3)
+
+---
+
+> The above features cover the complete operation flow of the EasyAIoT platform. Advanced features (Data Forwarding, Visualization, Rule Engine) are only available in `full` deployment mode. See the deployment documentation for deployment mode details.
+
 ## 📞 Contact Information
 
 <p style="font-size: 14px; line-height: 1.8; color: #555; margin: 15px 0;">

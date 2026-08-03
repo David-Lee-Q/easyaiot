@@ -1,8 +1,10 @@
 <script lang="ts" setup>
 import type { CSSProperties } from 'vue'
 import { computed, h, ref, unref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { Layout } from 'ant-design-vue'
+import { BookOutlined } from '@ant-design/icons-vue'
 import LayoutMenu from '../menu/index.vue'
 import { useDragLine, useSiderEvent, useTrigger } from './useLayoutSider'
 import DragBar from './DragBar.vue'
@@ -13,6 +15,12 @@ import { MenuModeEnum, MenuSplitTyeEnum } from '@/enums/menuEnum'
 import { useMenuSetting } from '@/hooks/setting/useMenuSetting'
 import { useAppInject } from '@/hooks/web/useAppInject'
 import { useDesign } from '@/hooks/web/useDesign'
+
+const router = useRouter()
+
+function openGuide() {
+  router.push('/guide/index')
+}
 
 defineOptions({ name: 'LayoutSideBar' })
 
@@ -91,7 +99,15 @@ const getTrigger = h(LayoutTrigger)
     <template v-if="getShowTrigger" #trigger>
       <LayoutTrigger />
     </template>
-    <LayoutMenu :theme="getMenuTheme" :menu-mode="getMode" :split-type="getSplitType" />
+    <div class="sider-wrapper">
+      <div class="sider-menu">
+        <LayoutMenu :theme="getMenuTheme" :menu-mode="getMode" :split-type="getSplitType" />
+      </div>
+      <div class="sider-guide-btn" @click="openGuide">
+        <BookOutlined />
+        <span v-show="!getCollapsed" class="guide-text">操作指南</span>
+      </div>
+    </div>
     <DragBar ref="dragBarRef" />
   </Sider>
 </template>
@@ -144,6 +160,52 @@ const getTrigger = h(LayoutTrigger)
   & .ant-layout-sider-trigger {
     height: 36px;
     line-height: 36px;
+  }
+}
+
+.sider-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sider-menu {
+  flex: 1;
+  overflow: hidden auto;
+}
+
+.sider-guide-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0 12px 4px;
+  border-top: 1px solid var(--border-color);
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-color);
+  transition: all 0.2s;
+
+  &:hover {
+    color: @primary-color;
+  }
+
+  .guide-text {
+    white-space: nowrap;
+  }
+}
+
+// 暗色主题适配
+.@{prefix-cls}.ant-layout-sider-dark {
+  .sider-guide-btn {
+    color: rgba(255, 255, 255, 0.65);
+    border-top-color: rgba(255, 255, 255, 0.12);
+
+    &:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
   }
 }
 </style>

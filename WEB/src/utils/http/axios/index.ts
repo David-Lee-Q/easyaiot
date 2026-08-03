@@ -84,6 +84,8 @@ const transform: AxiosTransform = {
           msg: data.msg,
           total: total
         };
+      } else if (Array.isArray(data.data)) {
+        return data.data;
       } else if ((isNull(data.data) || isUnDef(data.data) || isEmpty(data.data))) {
         return data;
       } else {
