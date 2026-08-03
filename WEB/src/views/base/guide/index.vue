@@ -49,9 +49,9 @@ function slugify(text: string): string {
 function buildNavigation() {
   const el = contentRef.value
   if (!el) return
-  const headings = el.querySelectorAll('h1, h2, h3')
+  const headings = el.querySelectorAll('h2, h3')
   const tree: NavItem[] = []
-  const stack: NavItem[] = []
+  let currentTop: NavItem | null = null
 
   headings.forEach((h) => {
     const level = Number(h.tagName.charAt(1))
@@ -65,18 +65,11 @@ function buildNavigation() {
       children: [],
     }
 
-    while (stack.length > 0 && stack[stack.length - 1].level >= level) {
-      stack.pop()
-    }
-
-    if (stack.length === 0) {
-      if (level === 1) {
-        tree.push(item)
-        stack.push(item)
-      }
-    } else {
-      stack[stack.length - 1].children.push(item)
-      stack.push(item)
+    if (level === 2) {
+      tree.push(item)
+      currentTop = item
+    } else if (level === 3 && currentTop) {
+      currentTop.children.push(item)
     }
   })
 
@@ -136,16 +129,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <PageWrapper title="操作指南">
+  <PageWrapper title="操作指南" :content-style="{ overflow: 'visible' }">
     <div class="guide-layout">
-      <aside class="guide-nav" v-show="navItems.length > 0">
-        <div class="guide-nav-title">目录</div>
+      <aside
+        class="guide-nav"
+        v-show="navItems.length > 0"
+      >
         <nav class="guide-nav-tree">
           <template v-for="item in navItems" :key="item.id">
             <a
               class="guide-nav-item"
               :class="{ active: activeId === item.id }"
-              :style="{ paddingLeft: 16 + 'px' }"
               @click.prevent="scrollTo(item.id)"
             >
               {{ item.text }}
@@ -180,36 +174,33 @@ onUnmounted(() => {
   gap: 0;
 }
 
-.guide-nav {
-  width: 220px;
-  flex-shrink: 0;
-  position: sticky;
-  top: 16px;
-  align-self: flex-start;
-  max-height: calc(100vh - 140px);
-  overflow-y: auto;
-  padding: 0 16px 16px 0;
-  border-right: 1px solid #e5e7eb;
-  margin-right: 24px;
+.guide-layout {
+  display: flex;
+  gap: 0;
 }
 
-.guide-nav-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #999;
-  padding: 8px 0 12px 16px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+.guide-nav {
+  position: sticky;
+  top: 0;
+  width: 220px;
+  flex-shrink: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 16px 0 24px 0;
+  margin-right: 24px;
+  border-right: 1px solid #e5e7eb;
 }
 
 .guide-nav-tree {
   display: flex;
   flex-direction: column;
+  padding-right: 12px;
+  padding-left: 4px;
 }
 
 .guide-nav-item {
   display: block;
-  padding: 6px 16px;
+  padding: 6px 12px;
   font-size: 13px;
   line-height: 1.5;
   color: #666;
@@ -220,6 +211,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex-shrink: 0;
 
   &:hover {
     color: #1677ff;
@@ -235,7 +227,7 @@ onUnmounted(() => {
 }
 
 .guide-nav-child {
-  padding-left: 32px;
+  padding-left: 28px;
   font-size: 12px;
 }
 
