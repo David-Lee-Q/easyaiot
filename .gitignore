@@ -164,3 +164,45 @@ TRANSFORM/dist/
 COMPILE/dist/
 COMPILE/work/
 COMPILE/.venv-build/
+
+# ---- 大型模型权重 / 媒体 / 二进制（体积大，退出版本控制，按需分发）----
+# AI 模型权重与推理依赖
+*.onnx
+*.pt
+*.rknn
+*.cdnnQdata
+*.pdiparams
+*.flv
+*.so
+# WEB 字体与演示图片
+WEB/src/assets/fonts/*.woff
+WEB/src/assets/fonts/*.woff2
+WEB/src/assets/images/common/
+# 操作指南 banner 动图
+.image/banner/
+# 视频文件
+VIDEO/video/*.mp4
+APP/docs/**/*.mp4
+APP/docs/**/*.gif
+AI/test_pose/fixtures/*.mp4
+# VIDEO / AI / TASK 模型目录
+VIDEO/*.onnx
+VIDEO/*.pt
+AI/*.pt
+AI/model/
+AI/static/models/
+AI/app/services/PaddleOCR/
+TASK/models/
+TASK/weights/
+TASK/3rdpart/
+TASK/3rdparty/
+TASK/librknn_api/
+TASK/yolo11n.onnx.data
+# DEVICE 内置推理模型
+DEVICE/iot-device/iot-device-biz/src/main/resources/models/
+# MinIO 演示数据（模型 / 录像 / 导出）
+.scripts/minio/
+# Docker Compose 可执行文件
+.scripts/docker-compose/docker-compose-linux-*
+# 数据库初始化 SQL（明文数据，不入库）
+.scripts/postgresql/*.sql
