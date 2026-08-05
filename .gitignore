@@ -200,9 +200,19 @@ TASK/librknn_api/
 TASK/yolo11n.onnx.data
 # DEVICE 内置推理模型
 DEVICE/iot-device/iot-device-biz/src/main/resources/models/
+# IP 地理库
+DEVICE/iot-common/iot-common-ip/src/main/resources/ip2region.xdb
 # MinIO 演示数据（模型 / 录像 / 导出）
 .scripts/minio/
 # Docker Compose 可执行文件
 .scripts/docker-compose/docker-compose-linux-*
 # 数据库初始化 SQL（明文数据，不入库）
 .scripts/postgresql/*.sql
+# PANEL 旧构建产物
+PANEL/ui/dist-*/
+# WEB wasm 解码器与播放器（体积大，按需分发）
+WEB/public/static/libDecoder.wasm
+WEB/public/static/js/EasyWasmPlayer.js
+WEB/src/assets/images/light-bg.png
+# 项目介绍演示文档
+.doc/项目介绍/
